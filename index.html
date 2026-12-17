@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Asignador Inteligente de Técnicos</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FF5A0A'/%3E%3Cpath d='M32 12c-9.94 0-18 7.82-18 17.47 0 13.1 18 22.53 18 22.53s18-9.43 18-22.53C50 19.82 41.94 12 32 12zm0 24a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13z' fill='%23FFFFFF'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: '#FF5A0A',
+            'brand-dark': '#E04D05',
+            'brand-light': '#FFF3EC',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F4F5F7;
+      color: #1F2937;
+    }
+
+    #mapCard.map-fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      border-radius: 0;
+      border: none;
+      width: 100vw;
+      height: 100vh;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #mapCard.map-fullscreen #map {
+      flex: 1 1 auto;
+      width: 100%;
+      height: calc(100vh - 54px);
+      min-height: 0;
+    }
+
+    .tab-btn.active {
+      color: #FF5A0A;
+      border-bottom: 2px solid #FF5A0A;
+      background-color: #FFF3EC;
+    }
+
+    .badge-08 { background-color: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
+    .badge-12 { background-color: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; }
+    .badge-16 { background-color: #F3E8FF; color: #6D28D9; border: 1px solid #DDD6FE; }
+
+    .numbered-pin-wrapper {
+      background: transparent !important;
+      border: none !important;
+    }
+
+    .numbered-pin {
+      min-width: 28px;
+      height: 28px;
+      padding: 0 7px;
+      border-radius: 9999px;
+      background-color: #FFFFFF;
+      color: #111827;
+      border: 2.5px solid #FF5A0A;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .base-pin-wrapper {
+      background: transparent !important;
+      border: none !important;
+    }
+
+    .base-pin {
+      min-width: 30px;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: 6px;
+      background-color: #111827;
+      color: #FFFFFF;
+      border: 2px solid #FF5A0A;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      font-family: 'Inter', sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    @keyframes techPinBlink {
+      0%, 100% {
+        opacity: 1;
+        background-color: #FF5A0A;
+        color: #FFFFFF;
+        border-color: #111827;
+        box-shadow: 0 0 0 4px rgba(255, 90, 10, 0.45), 0 4px 10px rgba(0, 0, 0, 0.35);
+      }
+      50% {
+        opacity: 0.25;
+        background-color: #FFF3EC;
+        color: #FF5A0A;
+        border-color: #FF5A0A;
+        box-shadow: 0 0 0 1px rgba(255, 90, 10, 0.15);
+      }
+    }
+
+    .pin-blink {
+      animation: techPinBlink 0.7s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Encabezado -->
+  <header class="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-brand text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="map-pin" class="w-5 h-5"></i>
+        </div>
+        <div class="truncate">
+          <h1 class="text-sm sm:text-base font-bold text-gray-900 leading-tight truncate">ASIGNADOR INTELIGENTE DE TÉCNICOS</h1>
+          <p class="text-[11px] text-gray-500 leading-tight truncate">Sincronizado con Google Sheets (hoja DATA) • Sectorización por distrito y coordenadas</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 h-full">
+        <button type="button" onclick="switchTab('asignacion')" id="tab-btn-asignacion" class="tab-btn active h-full px-3 sm:px-4 text-xs sm:text-sm font-semibold text-gray-600 hover:text-brand flex items-center gap-1.5 transition-colors">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Asignación y Mapa</span>
+        </button>
+        <button type="button" onclick="switchTab('tecnicos')" id="tab-btn-tecnicos" class="tab-btn h-full px-3 sm:px-4 text-xs sm:text-sm font-semibold text-gray-600 hover:text-brand flex items-center gap-1.5 transition-colors">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          <span>Técnicos y Zonas</span>
+          <span id="navTechCount" class="ml-1 px-1.5 py-0.5 text-[10px] font-bold bg-gray-100 text-gray-700 rounded-full">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Contenido principal -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-4">
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 z-[10000] hidden items-center gap-2.5 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white bg-gray-900">
+      <i data-lucide="check-circle" class="w-4 h-4 text-brand"></i>
+      <span id="toastMsg">Listo</span>
+    </div>
+
+    <!-- Pestaña 1: Asignación y Mapa -->
+    <section id="tab-asignacion" class="space-y-4">
+
+      <!-- Barra superior: CSV + Tope + Procesar -->
+      <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+          <div class="lg:col-span-5">
+            <label for="csvFileInput" class="flex items-center gap-3 p-3 border-2 border-dashed border-gray-300 hover:border-brand rounded-lg cursor-pointer bg-gray-50 hover:bg-brand-light/40 transition-colors">
+              <div class="w-10 h-10 rounded-lg bg-brand-light text-brand flex items-center justify-center shrink-0">
+                <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <p id="fileNameLabel" class="text-xs sm:text-sm font-semibold text-gray-800 truncate">Subir archivo CSV con órdenes</p>
+                <p class="text-[11px] text-gray-500 truncate">Columnas: <code class="bg-gray-200 px-1 rounded text-[10px]">Distrito</code>, <code class="bg-gray-200 px-1 rounded text-[10px]">coordenadas_direccion</code> y <code class="bg-gray-200 px-1 rounded text-[10px]">Tramo_Atencio</code></p>
+              </div>
+              <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" />
+            </label>
+          </div>
+
+          <div class="lg:col-span-4 grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-gray-600 uppercase mb-1">Tope por Tramo</label>
+              <select id="capMode" onchange="toggleCustomCap()" class="w-full text-xs sm:text-sm border border-gray-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand bg-white">
+                <option value="auto">Equitativo (Mín 2 / Máx 3)</option>
+                <option value="3">Máx. 3 por tramo</option>
+                <option value="custom">Personalizado</option>
+              </select>
+            </div>
+            <div id="customCapWrap" class="hidden">
+              <label class="block text-[11px] font-semibold text-gray-600 uppercase mb-1">Tope Máx.</label>
+              <input id="customCapValue" type="number" min="1" max="50" value="3" class="w-full text-xs sm:text-sm border border-gray-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+            </div>
+            <div id="activeTechSummary" class="flex flex-col justify-center bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5">
+              <span class="text-[10px] font-semibold text-gray-500 uppercase">Técnicos Activos (DATA)</span>
+              <span id="activeTechCountLabel" class="text-sm font-bold text-gray-900">Cargando...</span>
+            </div>
+          </div>
+
+          <div class="lg:col-span-3">
+            <button type="button" onclick="processAssignment()" id="btnProcess" class="w-full py-2.5 px-4 bg-brand hover:bg-brand-dark text-white font-bold text-xs sm:text-sm rounded-lg shadow-sm flex items-center justify-center gap-2 transition-colors">
+              <i data-lucide="zap" class="w-4 h-4"></i>
+              <span>PROCESAR ASIGNACIÓN AUTOMÁTICA</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-orange-50 text-brand flex items-center justify-center shrink-0">
+            <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <p class="text-[11px] font-semibold text-gray-500 uppercase">Total Órdenes</p>
+            <p id="kpiTotal" class="text-xl font-extrabold text-gray-900 leading-tight">0</p>
+          </div>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <i data-lucide="sunrise" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <p class="text-[11px] font-semibold text-gray-500 uppercase">Tramo 08:00</p>
+            <p id="kpi08" class="text-xl font-extrabold text-gray-900 leading-tight">0</p>
+          </div>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <i data-lucide="sun" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <p class="text-[11px] font-semibold text-gray-500 uppercase">Tramo 12:00</p>
+            <p id="kpi12" class="text-xl font-extrabold text-gray-900 leading-tight">0</p>
+          </div>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 p-3.5 shadow-sm flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+            <i data-lucide="sunset" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <p class="text-[11px] font-semibold text-gray-500 uppercase">Tramo 16:00</p>
+            <p id="kpi16" class="text-xl font-extrabold text-gray-900 leading-tight">0</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resumen + Mapa -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+
+        <!-- Tabla Resumen -->
+        <div class="xl:col-span-5 bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col overflow-hidden">
+          <div class="px-4 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2 bg-gray-50/70">
+            <h2 class="text-xs sm:text-sm font-bold text-gray-800 flex items-center gap-1.5">
+              <i data-lucide="bar-chart-3" class="w-4 h-4 text-brand"></i>
+              Resumen por Técnico y Tramo
+            </h2>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="copyWhatsAppSummary()" class="px-2.5 py-1.5 text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-md flex items-center gap-1 transition-colors">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                WhatsApp
+              </button>
+              <button type="button" onclick="exportCSV()" class="px-2.5 py-1.5 text-[11px] font-semibold bg-gray-800 hover:bg-gray-900 text-white rounded-md flex items-center gap-1 transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                CSV
+              </button>
+              <button type="button" onclick="exportXLSX()" class="px-2.5 py-1.5 text-[11px] font-semibold bg-brand hover:bg-brand-dark text-white rounded-md flex items-center gap-1 transition-colors">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                Excel
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto flex-1">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-gray-50 border-b border-gray-200 text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                  <th class="py-2.5 px-3">Técnico</th>
+                  <th class="py-2.5 px-2 text-center">08:00</th>
+                  <th class="py-2.5 px-2 text-center">12:00</th>
+                  <th class="py-2.5 px-2 text-center">16:00</th>
+                  <th class="py-2.5 px-3 text-center">Total</th>
+                </tr>
+              </thead>
+              <tbody id="summaryTableBody" class="divide-y divide-gray-100 text-xs">
+                <tr>
+                  <td colspan="5" class="py-10 text-center text-gray-400">
+                    Sube un archivo CSV y procesa la asignación para ver el resumen.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Mapa Interactivo -->
+        <div id="mapCard" class="xl:col-span-7 bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2 bg-gray-50/70 shrink-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-xs sm:text-sm font-bold text-gray-800 flex items-center gap-1.5">
+                <i data-lucide="map" class="w-4 h-4 text-brand"></i>
+                Mapa de Asignación
+              </h2>
+              <span id="mapPointsBadge" class="px-2 py-0.5 text-[10px] font-bold bg-gray-200 text-gray-700 rounded-full">0 puntos</span>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gray-700 bg-white border border-gray-200 px-2 py-1 rounded-lg cursor-pointer">
+                <input type="checkbox" id="showBasePinsToggle" checked onchange="renderMapMarkers(false)" class="w-3.5 h-3.5 accent-[#FF5A0A]" />
+                <span>Bases (B#)</span>
+              </label>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="flex items-center bg-white border border-gray-200 rounded-lg p-0.5 text-[11px] font-semibold">
+                <button type="button" onclick="setMapTramoFilter('ALL')" data-tramo="ALL" class="tramo-filter-btn px-2 py-1 rounded bg-brand text-white transition-colors">Todos</button>
+                <button type="button" onclick="setMapTramoFilter('08:00')" data-tramo="08:00" class="tramo-filter-btn px-2 py-1 rounded text-gray-600 hover:bg-gray-100 transition-colors">08:00</button>
+                <button type="button" onclick="setMapTramoFilter('12:00')" data-tramo="12:00" class="tramo-filter-btn px-2 py-1 rounded text-gray-600 hover:bg-gray-100 transition-colors">12:00</button>
+                <button type="button" onclick="setMapTramoFilter('16:00')" data-tramo="16:00" class="tramo-filter-btn px-2 py-1 rounded text-gray-600 hover:bg-gray-100 transition-colors">16:00</button>
+              </div>
+
+              <select id="basemapSelect" onchange="changeBasemap(this.value)" class="text-[11px] font-semibold border border-gray-300 rounded-lg px-2 py-1.5 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand/30">
+                <option value="Light Gray" selected>Light Gray</option>
+                <option value="Esri Streets">Esri Streets</option>
+                <option value="Esri Worldimagery">Esri Worldimagery</option>
+                <option value="Google Hybrid">Google Hybrid</option>
+              </select>
+
+              <button type="button" onclick="toggleMapFullscreen()" id="btnFullscreenMap" class="px-2.5 py-1.5 text-[11px] font-semibold bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 rounded-lg flex items-center gap-1 transition-colors" title="Ampliar o reducir mapa en una sola pantalla">
+                <i data-lucide="maximize-2" id="fullscreenIcon" class="w-3.5 h-3.5 text-brand"></i>
+                <span id="fullscreenLabel">Ampliar</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="map" class="w-full h-[420px] xl:h-[460px] z-10"></div>
+        </div>
+      </div>
+
+      <!-- Tabla Detalle -->
+      <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3 bg-gray-50/70">
+          <h2 class="text-xs sm:text-sm font-bold text-gray-800 flex items-center gap-1.5">
+            <i data-lucide="list" class="w-4 h-4 text-brand"></i>
+            Detalle de Órdenes Asignadas (en orden de recorrido por sector)
+          </h2>
+          <input id="detailSearch" oninput="renderDetailTable()" type="text" placeholder="Buscar técnico, distrito, tramo o coord..." class="text-xs border border-gray-300 rounded-lg px-3 py-1.5 w-64 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+        </div>
+        <div class="overflow-x-auto max-h-[420px]">
+          <table class="w-full text-left border-collapse">
+            <thead class="sticky top-0 bg-gray-50 border-b border-gray-200 z-10">
+              <tr class="text-[11px] font-bold text-gray-600 uppercase tracking-wider">
+                <th class="py-2.5 px-3 w-16">Grupo</th>
+                <th class="py-2.5 px-3">Tramo</th>
+                <th class="py-2.5 px-3">Distrito</th>
+                <th class="py-2.5 px-3">Coordenadas</th>
+                <th class="py-2.5 px-3">Referencia / Info CSV</th>
+                <th class="py-2.5 px-3 w-56">Técnico Asignado</th>
+              </tr>
+            </thead>
+            <tbody id="detailTableBody" class="divide-y divide-gray-100 text-xs">
+              <tr>
+                <td colspan="6" class="py-8 text-center text-gray-400">Sin datos cargados.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Pestaña 2: Técnicos, Zonas y Ubicación Inicial -->
+    <section id="tab-tecnicos" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-4 bg-white rounded-xl border border-gray-200 p-4 shadow-sm h-fit">
+          <h2 id="techFormTitle" class="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
+            <i data-lucide="user-plus" class="w-4 h-4 text-brand"></i>
+            Agregar Nuevo Técnico
+          </h2>
+          <form id="techForm" onsubmit="saveTechnician(event)" class="space-y-3">
+            <input type="hidden" id="editTechId" />
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-2">
+                <label class="block text-[11px] font-semibold text-gray-600 uppercase mb-1">Nombre del Técnico</label>
+                <input id="techNameInput" type="text" required placeholder="Ej: JHON JAIMES" class="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 uppercase focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-gray-600 uppercase mb-1">N° Grupo</label>
+                <input id="techGroupNumInput" type="number" min="1" max="9999" required placeholder="2" class="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 font-bold focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-gray-600 uppercase mb-1">Distritos / Zonas Asignadas</label>
+              <input id="techZoneInput" type="text" placeholder="Ej: RIMAC, SAN JUAN DE LURIGANCHO" class="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 uppercase focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+              <p class="text-[10px] text-gray-400 mt-1">1 o varios distritos separados por coma.</p>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-gray-600 uppercase mb-1">Ubicación Inicial Persistente (lat, lng)</label>
+              <input id="techBaseCoordInput" type="text" placeholder="Ej: -12.01772, -77.07086" class="w-full text-sm font-mono border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+              <p class="text-[10px] text-gray-400 mt-1">Se guarda y lee directamente desde la hoja DATA en Google Sheets.</p>
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+              <button type="submit" id="btnSaveTech" class="flex-1 py-2 px-4 bg-brand hover:bg-brand-dark text-white font-bold text-xs rounded-lg transition-colors">
+                Guardar en Google Sheet
+              </button>
+              <button type="button" onclick="resetTechForm()" id="btnCancelEdit" class="hidden py-2 px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs rounded-lg transition-colors">
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="lg:col-span-8 bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between gap-2 bg-gray-50/70">
+            <h2 class="text-sm font-bold text-gray-800">Técnicos, Zonas y Coordenadas Base (Hoja DATA)</h2>
+            <button type="button" onclick="loadTechniciansFromSheet(true)" class="text-[11px] font-semibold text-brand hover:underline flex items-center gap-1">
+              <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+              Recargar desde Sheet
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-gray-50 border-b border-gray-200 text-[11px] font-bold text-gray-600 uppercase">
+                  <th class="py-2.5 px-3 w-12 text-center">Activo</th>
+                  <th class="py-2.5 px-3 w-20 text-center">N° Grupo</th>
+                  <th class="py-2.5 px-3">Técnico</th>
+                  <th class="py-2.5 px-3">Distritos / Zonas</th>
+                  <th class="py-2.5 px-3">Coord. Inicial</th>
+                  <th class="py-2.5 px-3 text-right w-24">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="techTableBody" class="divide-y divide-gray-100 text-xs">
+                <tr>
+                  <td colspan="6" class="py-8 text-center text-gray-400">Cargando datos desde Google Sheet (DATA)...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbwjJNLzOOIE9p3ChBNIO3qQD24CJJQp8UK7umjTKit0bGyXonigahWaNQDqDCSIMqY/exec';
+    const TRAMOS_ORDER = ['08:00', '12:00', '16:00'];
+
+    const DISTRICT_ALIASES = {
+      'SJL': 'SAN JUAN DE LURIGANCHO',
+      'S J L': 'SAN JUAN DE LURIGANCHO',
+      'S.J.L.': 'SAN JUAN DE LURIGANCHO',
+      'SAN JUAN LURIGANCHO': 'SAN JUAN DE LURIGANCHO',
+      'SJM': 'SAN JUAN DE MIRAFLORES',
+      'S J M': 'SAN JUAN DE MIRAFLORES',
+      'S.J.M.': 'SAN JUAN DE MIRAFLORES',
+      'SMP': 'SAN MARTIN DE PORRES',
+      'S M P': 'SAN MARTIN DE PORRES',
+      'S.M.P.': 'SAN MARTIN DE PORRES',
+      'VES': 'VILLA EL SALVADOR',
+      'V E S': 'VILLA EL SALVADOR',
+      'V.E.S.': 'VILLA EL SALVADOR',
+      'VMT': 'VILLA MARIA DEL TRIUNFO',
+      'V M T': 'VILLA MARIA DEL TRIUNFO',
+      'V.M.T.': 'VILLA MARIA DEL TRIUNFO',
+      'CERCADO DE LIMA': 'LIMA',
+      'CERCADO': 'LIMA'
+    };
+
+    let technicians = [];
+    let isSyncingSheet = false;
+    let rawOrders = [];
+    let assignedOrders = [];
+    let originalHeaders = [];
+    let map = null;
+    let markersLayer = null;
+    let baseLayers = {};
+    let currentBaseLayer = null;
+    let currentTramoFilter = 'ALL';
+    let techGroupMap = {};
+    let renderedPinEntries = [];
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function normalizeText(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+        .replace(/^(DISTRITO(\s+DE)?|MUNICIPALIDAD(\s+DE)?)\s+/i, '')
+        .replace(/[^A-Z0-9\s.]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function canonicalDistrict(rawDistrict) {
+      const norm = normalizeText(rawDistrict);
+      if (!norm) return '';
+      return DISTRICT_ALIASES[norm] || norm;
+    }
+
+    function parseDistrictList(zonesStr) {
+      return String(zonesStr || '')
+        .split(/[,;/|\n]+/)
+        .map(d => canonicalDistrict(d))
+        .filter(d => d && d !== 'POR DEFINIR' && d !== 'SIN ZONA');
+    }
+
+    function techCoversDistrict(tech, distritoCanonical) {
+      if (!distritoCanonical) return false;
+      const list = parseDistrictList(tech.zones);
+      return list.includes(distritoCanonical);
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      refreshIcons();
+      initMap();
+      await loadTechniciansFromSheet(false);
+      renderMapMarkers(false);
+
+      const fileInput = document.getElementById('csvFileInput');
+      if (fileInput) {
+        fileInput.addEventListener('change', handleFileUpload);
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const card = document.getElementById('mapCard');
+          if (card && card.classList.contains('map-fullscreen')) {
+            toggleMapFullscreen();
+          }
+        }
+      });
+    });
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMsg');
+      if (!toast || !toastMsg) return;
+      toastMsg.textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3200);
+    }
+
+    function switchTab(tab) {
+      document.getElementById('tab-asignacion').classList.toggle('hidden', tab !== 'asignacion');
+      document.getElementById('tab-tecnicos').classList.toggle('hidden', tab !== 'tecnicos');
+      document.getElementById('tab-btn-asignacion').classList.toggle('active', tab === 'asignacion');
+      document.getElementById('tab-btn-tecnicos').classList.toggle('active', tab === 'tecnicos');
+      if (tab === 'asignacion' && map) {
+        setTimeout(() => {
+          map.invalidateSize({ pan: false });
+          renderMapMarkers(false);
+        }, 120);
+      }
+    }
+
+    function getNextDefaultGroupNum() {
+      const used = technicians.map(t => parseInt(t.groupNum, 10) || 0);
+      const maxVal = used.length ? Math.max(...used) : 10;
+      return Math.max(11, maxVal + 1);
+    }
+
+    async function loadTechniciansFromSheet(notify = true) {
+      isSyncingSheet = true;
+      document.getElementById('activeTechCountLabel').textContent = 'Cargando...';
+      try {
+        const res = await fetch(`${SHEET_API_URL}?action=list&_=${Date.now()}`, {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        const data = await res.json();
+        const list = Array.isArray(data.technicians) ? data.technicians : (Array.isArray(data) ? data : []);
+        technicians = list.map((t, i) => ({
+          id: String(t.id || ('t_' + (i + 1))),
+          name: String(t.name || '').trim().toUpperCase(),
+          groupNum: parseInt(t.groupNum, 10) || (11 + i),
+          zones: String(t.zones || '').trim().toUpperCase() || 'SIN ZONA',
+          baseCoord: String(t.baseCoord || '').trim(),
+          active: t.active === true || String(t.active).toUpperCase() === 'TRUE' || t.active === 1
+        })).filter(t => t.name);
+
+        applyGroupNumbersToOrders();
+        renderTechnicians();
+        renderSummaryTable();
+        renderDetailTable();
+        renderMapMarkers(false);
+        if (notify) showToast(`Cargados ${technicians.length} técnicos desde DATA`);
+      } catch (err) {
+        technicians = [];
+        renderTechnicians();
+        showToast('Error al leer la hoja DATA de Google Sheets');
+      } finally {
+        isSyncingSheet = false;
+      }
+    }
+
+    async function saveTechniciansToSheet(successMsg = 'Guardado en Google Sheet (DATA)') {
+      isSyncingSheet = true;
+      updateTechCounters();
+      try {
+        const res = await fetch(SHEET_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveAll',
+            technicians: technicians
+          })
+        });
+        const data = await res.json();
+        if (data && Array.isArray(data.technicians)) {
+          technicians = data.technicians.map((t, i) => ({
+            id: String(t.id || ('t_' + (i + 1))),
+            name: String(t.name || '').trim().toUpperCase(),
+            groupNum: parseInt(t.groupNum, 10) || (11 + i),
+            zones: String(t.zones || '').trim().toUpperCase() || 'SIN ZONA',
+            baseCoord: String(t.baseCoord || '').trim(),
+            active: t.active === true || String(t.active).toUpperCase() === 'TRUE' || t.active === 1
+          }));
+        }
+        applyGroupNumbersToOrders();
+        renderTechnicians();
+        renderSummaryTable();
+        renderDetailTable();
+        renderMapMarkers(false);
+        showToast(successMsg);
+      } catch (err) {
+        showToast('Error al guardar en Google Sheet');
+      } finally {
+        isSyncingSheet = false;
+      }
+    }
+
+    function updateTechCounters() {
+      const activeCount = technicians.filter(t => t.active).length;
+      document.getElementById('navTechCount').textContent = technicians.length;
+      document.getElementById('activeTechCountLabel').textContent = `${activeCount} de ${technicians.length} activos`;
+      techGroupMap = {};
+      technicians.forEach((t, i) => {
+        techGroupMap[t.name] = parseInt(t.groupNum, 10) || (11 + i);
+      });
+    }
+
+    function applyGroupNumbersToOrders() {
+      assignedOrders.forEach(o => {
+        if (o._tecnico) {
+          o._numPin = techGroupMap[o._tecnico] || '-';
+        } else {
+          o._numPin = '-';
+        }
+      });
+    }
+
+    function renderTechnicians() {
+      updateTechCounters();
+      const tbody = document.getElementById('techTableBody');
+      if (!technicians.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-gray-400">No hay técnicos en la hoja DATA de Google Sheets.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = technicians.map((t, idx) => {
+        const gNum = parseInt(t.groupNum, 10) || (11 + idx);
+        const baseParsed = parseCoordinates(t.baseCoord || '');
+        const coordText = baseParsed ? `${baseParsed.lat.toFixed(5)}, ${baseParsed.lng.toFixed(5)}` : 'Sin base';
+        return `
+          <tr class="hover:bg-gray-50 transition-colors">
+            <td class="py-2.5 px-3 text-center">
+              <input type="checkbox" ${t.active ? 'checked' : ''} ${isSyncingSheet ? 'disabled' : ''} onchange="toggleTechActive('${t.id}')" class="w-4 h-4 accent-[#FF5A0A] cursor-pointer" />
+            </td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="inline-flex items-center justify-center min-w-[28px] h-7 px-2 rounded-full bg-brand-light text-brand border border-brand font-extrabold text-xs">${gNum}</span>
+            </td>
+            <td class="py-2.5 px-3 font-bold text-gray-800">${escapeHtml(t.name)}</td>
+            <td class="py-2.5 px-3 text-gray-600">${escapeHtml(t.zones || 'SIN ZONA')}</td>
+            <td class="py-2.5 px-3 font-mono text-[11px] ${baseParsed ? 'text-gray-800 font-semibold' : 'text-gray-400'}">${escapeHtml(coordText)}</td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+              <button type="button" onclick="editTechnician('${t.id}')" class="p-1.5 text-gray-500 hover:text-brand hover:bg-brand-light rounded-md transition-colors" title="Editar">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" onclick="deleteTechnician('${t.id}')" class="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors" title="Eliminar">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      refreshIcons();
+    }
+
+    async function saveTechnician(e) {
+      e.preventDefault();
+      const id = document.getElementById('editTechId').value;
+      const name = document.getElementById('techNameInput').value.trim().toUpperCase();
+      const groupNum = Math.max(1, parseInt(document.getElementById('techGroupNumInput').value, 10) || getNextDefaultGroupNum());
+      const zones = document.getElementById('techZoneInput').value.trim().toUpperCase() || 'SIN ZONA';
+      const baseCoordRaw = document.getElementById('techBaseCoordInput').value.trim();
+      const parsedCoord = parseCoordinates(baseCoordRaw);
+      const baseCoord = parsedCoord ? `${parsedCoord.lat.toFixed(6)}, ${parsedCoord.lng.toFixed(6)}` : baseCoordRaw;
+
+      if (!name) return;
+
+      if (id) {
+        const idx = technicians.findIndex(t => t.id === id);
+        if (idx !== -1) {
+          technicians[idx].name = name;
+          technicians[idx].groupNum = groupNum;
+          technicians[idx].zones = zones;
+          technicians[idx].baseCoord = baseCoord;
+        }
+        resetTechForm();
+        await saveTechniciansToSheet('Técnico actualizado en Google Sheet (DATA)');
+      } else {
+        technicians.push({
+          id: 't_' + Date.now(),
+          name,
+          groupNum,
+          zones,
+          baseCoord,
+          active: true
+        });
+        resetTechForm();
+        await saveTechniciansToSheet('Técnico guardado en Google Sheet (DATA)');
+      }
+    }
+
+    function editTechnician(id) {
+      const t = technicians.find(x => x.id === id);
+      if (!t) return;
+      document.getElementById('editTechId').value = t.id;
+      document.getElementById('techNameInput').value = t.name;
+      document.getElementById('techGroupNumInput').value = t.groupNum || 11;
+      document.getElementById('techZoneInput').value = t.zones;
+      document.getElementById('techBaseCoordInput').value = t.baseCoord || '';
+      document.getElementById('techFormTitle').innerHTML = '<i data-lucide="pencil" class="w-4 h-4 text-brand"></i> Editar Técnico';
+      document.getElementById('btnCancelEdit').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function resetTechForm() {
+      document.getElementById('editTechId').value = '';
+      document.getElementById('techForm').reset();
+      document.getElementById('techFormTitle').innerHTML = '<i data-lucide="user-plus" class="w-4 h-4 text-brand"></i> Agregar Nuevo Técnico';
+      document.getElementById('btnCancelEdit').classList.add('hidden');
+      refreshIcons();
+    }
+
+    async function toggleTechActive(id) {
+      const t = technicians.find(x => x.id === id);
+      if (t) {
+        t.active = !t.active;
+        renderTechnicians();
+        await saveTechniciansToSheet('Estado actualizado en Google Sheet');
+      }
+    }
+
+    async function deleteTechnician(id) {
+      if (!confirm('¿Eliminar este técnico de la hoja DATA?')) return;
+      technicians = technicians.filter(x => x.id !== id);
+      renderTechnicians();
+      await saveTechniciansToSheet('Técnico eliminado de Google Sheet');
+    }
+
+    // ==================== MAPA (ESTILOS GRATUITOS SIN API KEY) ====================
+    function initMap() {
+      if (!window.L) return;
+
+      map = L.map('map', {
+        center: [-12.0464, -77.0428],
+        zoom: 12,
+        zoomControl: true
+      });
+
+      map.on('click', () => {
+        clearBlinkingPins();
+      });
+
+      const esriGrayBase = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 16
+      });
+
+      const esriGrayRef = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 16
+      });
+
+      const esriLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 19
+      });
+
+      baseLayers = {
+        'Light Gray': L.layerGroup([esriGrayBase, esriGrayRef]),
+        'Esri Streets': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri',
+          maxZoom: 19
+        }),
+        'Esri Worldimagery': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri',
+          maxZoom: 19
+        }),
+        'Google Hybrid': L.layerGroup([
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 19
+          }),
+          esriLabels
+        ])
+      };
+
+      currentBaseLayer = baseLayers['Light Gray'].addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    function clearBlinkingPins() {
+      renderedPinEntries.forEach(entry => {
+        const el = entry.marker && typeof entry.marker.getElement === 'function' ? entry.marker.getElement() : null;
+        const inner = el ? el.querySelector('.numbered-pin, .base-pin') : null;
+        if (inner) inner.classList.remove('pin-blink');
+      });
+    }
+
+    function blinkRelatedPins(techName, clickedMarker) {
+      clearBlinkingPins();
+      if (!techName) return;
+      const targetNorm = normalizeText(techName);
+      renderedPinEntries.forEach(entry => {
+        if (entry.marker === clickedMarker) return;
+        if (normalizeText(entry.techName) === targetNorm) {
+          const el = entry.marker && typeof entry.marker.getElement === 'function' ? entry.marker.getElement() : null;
+          const inner = el ? el.querySelector('.numbered-pin, .base-pin') : null;
+          if (inner) inner.classList.add('pin-blink');
+        }
+      });
+    }
+
+    function changeBasemap(styleName) {
+      if (!map || !baseLayers[styleName]) return;
+      const center = map.getCenter();
+      const zoom = map.getZoom();
+      if (currentBaseLayer) {
+        map.removeLayer(currentBaseLayer);
+      }
+      currentBaseLayer = baseLayers[styleName].addTo(map);
+      map.setView(center, zoom, { animate: false });
+      map.invalidateSize({ pan: false });
+      renderMapMarkers(false);
+    }
+
+    function getVisibleFilteredOrders() {
+      return assignedOrders.filter(o => {
+        if (o.lat === null || o.lng === null) return false;
+        if (currentTramoFilter !== 'ALL' && o._tramoNorm !== currentTramoFilter) return false;
+        return true;
+      });
+    }
+
+    function getActiveBasePoints() {
+      const toggle = document.getElementById('showBasePinsToggle');
+      if (toggle && !toggle.checked) return [];
+      return technicians
+        .filter(t => t.active)
+        .map((t, i) => {
+          const c = parseCoordinates(t.baseCoord || '');
+          if (!c) return null;
+          return {
+            tech: t,
+            lat: c.lat,
+            lng: c.lng,
+            groupNum: techGroupMap[t.name] || (11 + i)
+          };
+        })
+        .filter(Boolean);
+    }
+
+    function fitMapToCurrentPoints() {
+      if (!map) return;
+      const filtered = getVisibleFilteredOrders();
+      const bases = getActiveBasePoints();
+      const allPts = [
+        ...filtered.map(o => [o.lat, o.lng]),
+        ...bases.map(b => [b.lat, b.lng])
+      ];
+      if (allPts.length === 0) return;
+
+      if (allPts.length === 1) {
+        map.setView(allPts[0], 15, { animate: false });
+        return;
+      }
+
+      const bounds = L.latLngBounds(allPts);
+      if (bounds.isValid()) {
+        map.fitBounds(bounds, { padding: [32, 32], maxZoom: 16, animate: false });
+      }
+    }
+
+    function toggleMapFullscreen() {
+      const card = document.getElementById('mapCard');
+      const icon = document.getElementById('fullscreenIcon');
+      const label = document.getElementById('fullscreenLabel');
+      if (!card || !map) return;
+
+      const prevCenter = map.getCenter();
+      const prevZoom = map.getZoom();
+      const isFull = card.classList.toggle('map-fullscreen');
+
+      if (isFull) {
+        document.body.style.overflow = 'hidden';
+        if (icon) icon.setAttribute('data-lucide', 'minimize-2');
+        if (label) label.textContent = 'Reducir';
+      } else {
+        document.body.style.overflow = '';
+        if (icon) icon.setAttribute('data-lucide', 'maximize-2');
+        if (label) label.textContent = 'Ampliar';
+      }
+      refreshIcons();
+
+      setTimeout(() => {
+        map.invalidateSize({ pan: false });
+        const filtered = getVisibleFilteredOrders();
+        if (filtered.length > 0) {
+          fitMapToCurrentPoints();
+        } else {
+          map.setView(prevCenter, prevZoom, { animate: false });
+        }
+      }, 100);
+
+      setTimeout(() => {
+        map.invalidateSize({ pan: false });
+      }, 250);
+    }
+
+    function setMapTramoFilter(tramo) {
+      currentTramoFilter = tramo;
+      document.querySelectorAll('.tramo-filter-btn').forEach(btn => {
+        const active = btn.getAttribute('data-tramo') === tramo;
+        btn.classList.toggle('bg-brand', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-gray-600', !active);
+        btn.classList.toggle('hover:bg-gray-100', !active);
+      });
+      renderMapMarkers(true);
+    }
+
+    function renderMapMarkers(shouldFit = true) {
+      if (!map || !markersLayer) return;
+      markersLayer.clearLayers();
+      renderedPinEntries = [];
+
+      const filtered = getVisibleFilteredOrders();
+      const bases = getActiveBasePoints();
+      document.getElementById('mapPointsBadge').textContent = `${filtered.length} puntos`;
+
+      bases.forEach(b => {
+        const baseIcon = L.divIcon({
+          className: 'base-pin-wrapper',
+          html: `<div class="base-pin">B${escapeHtml(String(b.groupNum))}</div>`,
+          iconSize: [34, 24],
+          iconAnchor: [0, 0]
+        });
+        const bMarker = L.marker([b.lat, b.lng], { icon: baseIcon, zIndexOffset: 500 });
+        bMarker.bindPopup(`
+          <div style="font-family:Inter,sans-serif;font-size:12px;min-width:190px;line-height:1.4">
+            <div style="font-weight:800;color:#111827;margin-bottom:4px">Base Inicial — Grupo ${escapeHtml(String(b.groupNum))}</div>
+            <div><b>Técnico:</b> ${escapeHtml(b.tech.name)}</div>
+            <div><b>Distritos:</b> ${escapeHtml(b.tech.zones || '-')}</div>
+            <div><b>Coord:</b> ${b.lat.toFixed(5)}, ${b.lng.toFixed(5)}</div>
+          </div>
+        `);
+        bMarker.on('click', (ev) => {
+          if (ev && ev.originalEvent) ev.originalEvent.stopPropagation();
+          blinkRelatedPins(b.tech.name, bMarker);
+        });
+        markersLayer.addLayer(bMarker);
+        renderedPinEntries.push({ marker: bMarker, techName: b.tech.name });
+      });
+
+      filtered.forEach(o => {
+        const pinNumber = o._tecnico ? (techGroupMap[o._tecnico] || o._numPin || '-') : '-';
+        const icon = L.divIcon({
+          className: 'numbered-pin-wrapper',
+          html: `<div class="numbered-pin">${escapeHtml(String(pinNumber))}</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [0, 0]
+        });
+
+        const marker = L.marker([o.lat, o.lng], { icon });
+
+        const popupHtml = `
+          <div style="font-family:Inter,sans-serif;font-size:12px;min-width:195px;line-height:1.4">
+            <div style="font-weight:800;color:#FF5A0A;margin-bottom:4px">Grupo ${escapeHtml(String(pinNumber))} — ${escapeHtml(o._tecnico || 'SIN ASIGNAR')}</div>
+            <div><b>Tramo:</b> ${escapeHtml(o._tramoNorm)}</div>
+            <div><b>Distrito:</b> ${escapeHtml(o._distritoRaw || '-')}</div>
+            <div><b>Coord:</b> ${o.lat.toFixed(5)}, ${o.lng.toFixed(5)}</div>
+            ${o._ref ? `<div style="margin-top:4px;color:#4B5563">${escapeHtml(o._ref)}</div>` : ''}
+          </div>
+        `;
+        marker.bindPopup(popupHtml);
+        marker.on('click', (ev) => {
+          if (ev && ev.originalEvent) ev.originalEvent.stopPropagation();
+          blinkRelatedPins(o._tecnico, marker);
+        });
+        markersLayer.addLayer(marker);
+        renderedPinEntries.push({ marker, techName: o._tecnico });
+      });
+
+      if (shouldFit) {
+        fitMapToCurrentPoints();
+      }
+    }
+
+    // ==================== CSV ====================
+    function getHeaderKey(headers, targetName) {
+      const targetNorm = normalizeText(targetName);
+      return headers.find(h => normalizeText(h) === targetNorm) || null;
+    }
+
+    function handleFileUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      document.getElementById('fileNameLabel').textContent = file.name;
+
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        complete: (results) => {
+          originalHeaders = results.meta.fields || [];
+          const coordKey = getHeaderKey(originalHeaders, 'coordenadas_direccion');
+          const tramoKey = getHeaderKey(originalHeaders, 'Tramo_Atencio');
+          const distritoKey = getHeaderKey(originalHeaders, 'Distrito');
+
+          if (!coordKey || !tramoKey) {
+            alert('El CSV debe tener las columnas "coordenadas_direccion" y "Tramo_Atencio".');
+            return;
+          }
+
+          if (!distritoKey) {
+            showToast('Aviso: no se encontró columna "Distrito", se usará cercanía.');
+          }
+
+          rawOrders = results.data.map((row, idx) => {
+            const coordStr = String(row[coordKey] || '').trim();
+            const parsed = parseCoordinates(coordStr);
+            const tramoNorm = normalizeTramo(row[tramoKey]);
+            const distritoRaw = distritoKey ? String(row[distritoKey] || '').trim().toUpperCase() : '';
+            const distritoNorm = canonicalDistrict(distritoRaw);
+
+            const excludedNorms = new Set(['COORDENADAS DIRECCION', 'TRAMO ATENCIO', 'DISTRITO']);
+            const refKeys = originalHeaders
+              .filter(h => !excludedNorms.has(normalizeText(h)))
+              .slice(0, 2);
+            const refText = refKeys.map(k => row[k]).filter(Boolean).join(' • ');
+
+            return {
+              ...row,
+              _idx: idx + 1,
+              lat: parsed ? parsed.lat : null,
+              lng: parsed ? parsed.lng : null,
+              _tramoNorm: tramoNorm,
+              _distritoRaw: distritoRaw,
+              _distritoNorm: distritoNorm,
+              _ref: refText,
+              _tecnico: '',
+              _zona: '',
+              _numPin: '-'
+            };
+          });
+
+          assignedOrders = [...rawOrders];
+          updateKPIs();
+          renderMapMarkers(true);
+          showToast(`Cargados ${rawOrders.length} registros. Pulsa Procesar.`);
+        },
+        error: () => {
+          alert('No se pudo leer el archivo CSV.');
+        }
+      });
+    }
+
+    function parseCoordinates(str) {
+      if (!str) return null;
+      const matches = str.match(/-?\d+(\.\d+)?/g);
+      if (matches && matches.length >= 2) {
+        const lat = parseFloat(matches[0]);
+        const lng = parseFloat(matches[1]);
+        if (!isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          return { lat, lng };
+        }
+      }
+      return null;
+    }
+
+    function normalizeTramo(val) {
+      const s = String(val || '').trim();
+      if (s.includes('08') || s.startsWith('8')) return '08:00';
+      if (s.includes('12')) return '12:00';
+      if (s.includes('16')) return '16:00';
+      return s || 'OTRO';
+    }
+
+    function toggleCustomCap() {
+      const mode = document.getElementById('capMode').value;
+      document.getElementById('customCapWrap').classList.toggle('hidden', mode !== 'custom');
+    }
+
+    // ==================== PANORAMA DE UBICACIONES + TRAMOS + EQUIDAD (MIN 2 / MAX 3) ====================
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function buildSpatialBlocks(orders, radiusKm = 2.2) {
+      const visited = new Set();
+      const blocks = [];
+
+      orders.forEach((o, i) => {
+        if (visited.has(i)) return;
+        visited.add(i);
+        const members = [o];
+
+        if (o.lat !== null && o.lng !== null) {
+          let changed = true;
+          while (changed) {
+            changed = false;
+            for (let j = 0; j < orders.length; j++) {
+              if (visited.has(j)) continue;
+              const cand = orders[j];
+              if (cand.lat === null || cand.lng === null) continue;
+              const isNearAny = members.some(m =>
+                m.lat !== null && m.lng !== null &&
+                haversineKm(m.lat, m.lng, cand.lat, cand.lng) <= radiusKm
+              );
+              if (isNearAny) {
+                visited.add(j);
+                members.push(cand);
+                changed = true;
+              }
+            }
+          }
+        }
+
+        const withCoords = members.filter(m => m.lat !== null && m.lng !== null);
+        const center = withCoords.length
+          ? {
+              lat: withCoords.reduce((acc, m) => acc + m.lat, 0) / withCoords.length,
+              lng: withCoords.reduce((acc, m) => acc + m.lng, 0) / withCoords.length
+            }
+          : null;
+
+        blocks.push({
+          districtKey: o._distritoNorm || '__SIN_DISTRITO__',
+          orders: members,
+          center
+        });
+      });
+
+      return blocks;
+    }
+
+    function getTechAnchorDistanceKm(order, tech, currentRouteEnd, anchor, techAssignedOrders) {
+      if (order.lat === null || order.lng === null) return 999999;
+
+      const distances = [];
+      if (currentRouteEnd && currentRouteEnd.lat !== null && currentRouteEnd.lng !== null) {
+        distances.push(haversineKm(currentRouteEnd.lat, currentRouteEnd.lng, order.lat, order.lng));
+      }
+      if (anchor && anchor.lat !== null && anchor.lng !== null) {
+        distances.push(haversineKm(anchor.lat, anchor.lng, order.lat, order.lng));
+      }
+      if (Array.isArray(techAssignedOrders)) {
+        techAssignedOrders.forEach(prevOrder => {
+          if (prevOrder.lat !== null && prevOrder.lng !== null) {
+            distances.push(haversineKm(prevOrder.lat, prevOrder.lng, order.lat, order.lng));
+          }
+        });
+      }
+      const base = parseCoordinates(tech.baseCoord || '');
+      if (base) {
+        distances.push(haversineKm(base.lat, base.lng, order.lat, order.lng));
+      }
+
+      if (!distances.length) return 0;
+      const minD = Math.min(...distances);
+      const baseD = base ? haversineKm(base.lat, base.lng, order.lat, order.lng) : minD;
+      return minD * 0.8 + baseD * 0.2;
+    }
+
+    function orderOrdersByNearestSector(orders, startPt) {
+      const withCoord = orders.filter(o => o.lat !== null && o.lng !== null);
+      const withoutCoord = orders.filter(o => o.lat === null || o.lng === null);
+      if (withCoord.length <= 1) return [...withCoord, ...withoutCoord];
+
+      let cursor = startPt;
+      if (!cursor) {
+        withCoord.sort((a, b) => (b.lat - a.lat) || (a.lng - b.lng));
+        cursor = { lat: withCoord[0].lat, lng: withCoord[0].lng };
+      }
+
+      const pool = [...withCoord];
+      const ordered = [];
+      while (pool.length > 0) {
+        pool.sort((a, b) =>
+          haversineKm(cursor.lat, cursor.lng, a.lat, a.lng) -
+          haversineKm(cursor.lat, cursor.lng, b.lat, b.lng)
+        );
+        const next = pool.shift();
+        ordered.push(next);
+        cursor = { lat: next.lat, lng: next.lng };
+      }
+      return [...ordered, ...withoutCoord];
+    }
+
+    function processAssignment() {
+      const activeTechs = technicians.filter(t => t.active);
+      if (activeTechs.length === 0) {
+        alert('Activa al menos un técnico en "Técnicos y Zonas" (o agrégala en la hoja DATA).');
+        return;
+      }
+      if (rawOrders.length === 0) {
+        alert('Primero sube un archivo CSV.');
+        return;
+      }
+
+      const capMode = document.getElementById('capMode').value;
+      const customCap = Math.max(1, parseInt(document.getElementById('customCapValue').value, 10) || 3);
+
+      assignedOrders = rawOrders.map(o => ({ ...o, _tecnico: '', _zona: '', _numPin: '-' }));
+
+      const techTotal = {};
+      const techTramoCount = {};
+      const techAnchor = {};
+      const techLastStop = {};
+      const techOrdersByTramo = {};
+
+      activeTechs.forEach(t => {
+        techTotal[t.name] = 0;
+        techTramoCount[t.name] = { '08:00': 0, '12:00': 0, '16:00': 0, OTRO: 0 };
+        techAnchor[t.name] = null;
+        techLastStop[t.name] = null;
+        techOrdersByTramo[t.name] = { '08:00': [], '12:00': [], '16:00': [], OTRO: [] };
+      });
+
+      const tramosPresent = [...new Set(assignedOrders.map(o => o._tramoNorm))];
+      tramosPresent.sort((a, b) => {
+        const ia = TRAMOS_ORDER.indexOf(a);
+        const ib = TRAMOS_ORDER.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
+
+      function commitOrder(order, tech, tramo) {
+        order._tecnico = tech.name;
+        order._zona = tech.zones || '';
+        order._numPin = techGroupMap[tech.name] || '-';
+        techTotal[tech.name]++;
+        techTramoCount[tech.name][tramo] = (techTramoCount[tech.name][tramo] || 0) + 1;
+        if (!techOrdersByTramo[tech.name][tramo]) techOrdersByTramo[tech.name][tramo] = [];
+        techOrdersByTramo[tech.name][tramo].push(order);
+
+        if (order.lat !== null && order.lng !== null) {
+          techLastStop[tech.name] = { lat: order.lat, lng: order.lng };
+          const prev = techAnchor[tech.name];
+          const countInTramo = techTramoCount[tech.name][tramo];
+          techAnchor[tech.name] = prev
+            ? {
+                lat: (prev.lat * (countInTramo - 1) + order.lat) / countInTramo,
+                lng: (prev.lng * (countInTramo - 1) + order.lng) / countInTramo
+              }
+            : { lat: order.lat, lng: order.lng };
+        }
+      }
+
+      function computeLimitsForTramo(nOrders, poolSize) {
+        if (capMode === 'custom') {
+          return { minTarget: Math.min(2, customCap), maxCap: customCap, targetCap: customCap };
+        }
+        if (capMode === '3') {
+          const fairMax = Math.max(1, Math.ceil(nOrders / Math.max(1, poolSize)));
+          return { minTarget: Math.min(2, fairMax), maxCap: Math.min(3, fairMax), targetCap: Math.min(3, fairMax) };
+        }
+        // Modo 'auto': equitativo con objetivo mínimo 2 cuando hay volumen suficiente y máximo 3 por tramo
+        const idealShare = Math.ceil(nOrders / Math.max(1, poolSize));
+        const maxCap = Math.max(3, idealShare);
+        const targetCap = Math.min(3, idealShare);
+        const minTarget = nOrders >= poolSize * 2 ? 2 : 1;
+        return { minTarget, maxCap, targetCap };
+      }
+
+      function pickBestTechForOrder(order, tramo, candidatePool, capLimit, preferUnderMin = false) {
+        if (!candidatePool.length) return null;
+        const underCap = candidatePool.filter(t => (techTramoCount[t.name][tramo] || 0) < capLimit);
+        let pool = underCap.length ? underCap : candidatePool;
+
+        if (preferUnderMin) {
+          const underMin = pool.filter(t => (techTramoCount[t.name][tramo] || 0) < 2);
+          if (underMin.length) pool = underMin;
+        }
+
+        pool.sort((a, b) => {
+          const cA = techTramoCount[a.name][tramo] || 0;
+          const cB = techTramoCount[b.name][tramo] || 0;
+          const dA = getTechAnchorDistanceKm(order, a, techLastStop[a.name], techAnchor[a.name], techOrdersByTramo[a.name][tramo]);
+          const dB = getTechAnchorDistanceKm(order, b, techLastStop[b.name], techAnchor[b.name], techOrdersByTramo[b.name][tramo]);
+
+          // Prioriza cercanía clara (< 2.5 km vs lejano)
+          if (Math.abs(dA - dB) > 2.5) return dA - dB;
+          // Equidad dentro del tramo para evitar que alguien quede con 1 o que otro acumule 4+
+          if (cA !== cB) return cA - cB;
+          if (Math.abs(dA - dB) > 0.3) return dA - dB;
+          return techTotal[a.name] - techTotal[b.name];
+        });
+
+        return pool[0];
+      }
+
+      tramosPresent.forEach(tramo => {
+        activeTechs.forEach(t => {
+          techLastStop[t.name] = null;
+          techAnchor[t.name] = null;
+        });
+
+        const ordersInTramo = assignedOrders.filter(o => o._tramoNorm === tramo);
+        if (!ordersInTramo.length) return;
+
+        // 1. Panorama previo por distrito y núcleos cercanos de coordenadas dentro del tramo
+        const districtGroups = {};
+        ordersInTramo.forEach(o => {
+          const dKey = o._distritoNorm || '__SIN_DISTRITO__';
+          if (!districtGroups[dKey]) districtGroups[dKey] = [];
+          districtGroups[dKey].push(o);
+        });
+
+        const districtBlocks = [];
+        const fallbackOrders = [];
+
+        Object.keys(districtGroups).forEach(dKey => {
+          const dOrders = districtGroups[dKey];
+          const matchingTechs = dKey !== '__SIN_DISTRITO__'
+            ? activeTechs.filter(t => techCoversDistrict(t, dKey))
+            : [];
+
+          if (!matchingTechs.length) {
+            fallbackOrders.push(...dOrders);
+            return;
+          }
+
+          const blocks = buildSpatialBlocks(dOrders, 2.2);
+          blocks.forEach(blk => {
+            districtBlocks.push({
+              districtKey: dKey,
+              matchingTechs,
+              orders: orderOrdersByNearestSector(blk.orders, blk.center),
+              center: blk.center
+            });
+          });
+        });
+
+        districtBlocks.sort((a, b) => b.orders.length - a.orders.length);
+
+        const limits = computeLimitsForTramo(ordersInTramo.length, activeTechs.length);
+        const effectiveCap = limits.targetCap || limits.maxCap;
+
+        // 2. Asignación de bloques cercanos por distrito y tramo, agrupando puntos próximos en un mismo técnico sin exceder el tope
+        districtBlocks.forEach(blk => {
+          const pool = blk.matchingTechs;
+
+          blk.orders.forEach((order, idx) => {
+            let chosen = null;
+
+            if (idx > 0 && blk.orders.length >= 2 && blk.orders.length <= 3) {
+              const prevTechName = blk.orders[idx - 1]._tecnico;
+              const prevTech = pool.find(t => t.name === prevTechName);
+              if (prevTech && (techTramoCount[prevTech.name][tramo] || 0) < effectiveCap) {
+                const distToPrev = haversineKm(blk.orders[idx - 1].lat, blk.orders[idx - 1].lng, order.lat, order.lng);
+                if (distToPrev <= 3.5) {
+                  chosen = prevTech;
+                }
+              }
+            }
+
+            if (!chosen) {
+              chosen = pickBestTechForOrder(order, tramo, pool, effectiveCap, true);
+            }
+            if (!chosen) {
+              chosen = pickBestTechForOrder(order, tramo, pool, effectiveCap, false);
+            }
+            if (!chosen) {
+              chosen = pickBestTechForOrder(order, tramo, pool, limits.maxCap, false);
+            }
+            if (chosen) {
+              commitOrder(order, chosen, tramo);
+            } else {
+              fallbackOrders.push(order);
+            }
+          });
+        });
+
+        // 3. Panorama de órdenes sin distrito cubierto o sobrantes: agrupa cercanas y completa mínimos de tramo (mín 2 / máx 3)
+        const fallbackBlocks = buildSpatialBlocks(fallbackOrders, 2.2);
+        const orderedFallback = [];
+        fallbackBlocks.forEach(blk => {
+          orderedFallback.push(...orderOrdersByNearestSector(blk.orders, blk.center));
+        });
+
+        orderedFallback.forEach(order => {
+          let chosen = pickBestTechForOrder(order, tramo, activeTechs, effectiveCap, true);
+          if (!chosen) {
+            chosen = pickBestTechForOrder(order, tramo, activeTechs, effectiveCap, false);
+          }
+          if (!chosen) {
+            chosen = pickBestTechForOrder(order, tramo, activeTechs, limits.maxCap, false);
+          }
+          if (!chosen) {
+            chosen = pickBestTechForOrder(order, tramo, activeTechs, 9999, false);
+          }
+          if (chosen) {
+            commitOrder(order, chosen, tramo);
+          }
+        });
+      });
+
+      const orderedResult = [];
+      tramosPresent.forEach(tramo => {
+        const inTramo = assignedOrders.filter(o => o._tramoNorm === tramo);
+        activeTechs.forEach(t => {
+          const techOrders = inTramo.filter(o => o._tecnico === t.name);
+          const basePt = parseCoordinates(t.baseCoord || '');
+          const routed = orderOrdersByNearestSector(techOrders, basePt);
+          orderedResult.push(...routed);
+        });
+        const others = inTramo.filter(o => !activeTechs.some(t => t.name === o._tecnico));
+        orderedResult.push(...others);
+      });
+      assignedOrders = orderedResult;
+
+      applyGroupNumbersToOrders();
+      updateKPIs();
+      renderSummaryTable();
+      renderDetailTable();
+      renderMapMarkers(true);
+      showToast('Asignación por proximidad, distrito y tramos (mín 2 / máx 3) lista');
+    }
+
+    function updateKPIs() {
+      document.getElementById('kpiTotal').textContent = assignedOrders.length;
+      document.getElementById('kpi08').textContent = assignedOrders.filter(o => o._tramoNorm === '08:00').length;
+      document.getElementById('kpi12').textContent = assignedOrders.filter(o => o._tramoNorm === '12:00').length;
+      document.getElementById('kpi16').textContent = assignedOrders.filter(o => o._tramoNorm === '16:00').length;
+    }
+
+    function renderSummaryTable() {
+      const tbody = document.getElementById('summaryTableBody');
+      if (assignedOrders.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-10 text-center text-gray-400">Sin datos.</td></tr>';
+        return;
+      }
+
+      const activeTechs = technicians.filter(t => t.active);
+      let html = '';
+      let g08 = 0, g12 = 0, g16 = 0, gTot = 0;
+
+      activeTechs.forEach((t, idx) => {
+        const list = assignedOrders.filter(o => o._tecnico === t.name);
+        const c08 = list.filter(o => o._tramoNorm === '08:00').length;
+        const c12 = list.filter(o => o._tramoNorm === '12:00').length;
+        const c16 = list.filter(o => o._tramoNorm === '16:00').length;
+        const tot = list.length;
+        g08 += c08; g12 += c12; g16 += c16; gTot += tot;
+        const gNum = techGroupMap[t.name] || (11 + idx);
+
+        html += `
+          <tr class="hover:bg-gray-50 transition-colors">
+            <td class="py-2.5 px-3 font-bold text-gray-800 whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 rounded-full bg-brand-light text-brand border border-brand/40 text-[11px] font-extrabold">${gNum}</span>
+                <span>${escapeHtml(t.name)}</span>
+              </div>
+            </td>
+            <td class="py-2.5 px-2 text-center font-semibold ${c08 ? 'text-blue-700' : 'text-gray-300'}">${c08}</td>
+            <td class="py-2.5 px-2 text-center font-semibold ${c12 ? 'text-amber-700' : 'text-gray-300'}">${c12}</td>
+            <td class="py-2.5 px-2 text-center font-semibold ${c16 ? 'text-purple-700' : 'text-gray-300'}">${c16}</td>
+            <td class="py-2.5 px-3 text-center font-extrabold text-gray-900 bg-gray-50/70">${tot}</td>
+          </tr>
+        `;
+      });
+
+      html += `
+        <tr class="bg-brand-light/60 font-extrabold text-gray-900 border-t-2 border-brand/30">
+          <td class="py-2.5 px-3">TOTAL GENERAL</td>
+          <td class="py-2.5 px-2 text-center text-blue-800">${g08}</td>
+          <td class="py-2.5 px-2 text-center text-amber-800">${g12}</td>
+          <td class="py-2.5 px-2 text-center text-purple-800">${g16}</td>
+          <td class="py-2.5 px-3 text-center text-brand">${gTot}</td>
+        </tr>
+      `;
+      tbody.innerHTML = html;
+    }
+
+    function renderDetailTable() {
+      const tbody = document.getElementById('detailTableBody');
+      const q = normalizeText(document.getElementById('detailSearch').value);
+
+      const filtered = assignedOrders.filter(o => {
+        if (!q) return true;
+        return normalizeText(o._tecnico).includes(q) ||
+          normalizeText(o._tramoNorm).includes(q) ||
+          normalizeText(o._distritoRaw).includes(q) ||
+          normalizeText(o._ref).includes(q) ||
+          normalizeText(o['coordenadas_direccion']).includes(q) ||
+          String(o._numPin || '').includes(q);
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-gray-400">No hay registros que coincidan.</td></tr>';
+        return;
+      }
+
+      const techOptions = technicians.map(t => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)}</option>`).join('');
+
+      tbody.innerHTML = filtered.map(o => {
+        const badgeClass = o._tramoNorm === '08:00' ? 'badge-08' : o._tramoNorm === '12:00' ? 'badge-12' : o._tramoNorm === '16:00' ? 'badge-16' : 'bg-gray-100 text-gray-700';
+        const gNum = o._tecnico ? (techGroupMap[o._tecnico] || o._numPin || '-') : '-';
+        return `
+          <tr class="hover:bg-gray-50 transition-colors">
+            <td class="py-2 px-3 font-extrabold text-brand">${escapeHtml(String(gNum))}</td>
+            <td class="py-2 px-3">
+              <span class="px-2 py-0.5 rounded text-[11px] font-bold ${badgeClass}">${escapeHtml(o._tramoNorm)}</span>
+            </td>
+            <td class="py-2 px-3 font-semibold text-gray-800 whitespace-nowrap">${escapeHtml(o._distritoRaw || '-')}</td>
+            <td class="py-2 px-3 font-mono text-[11px] text-gray-600">${o.lat !== null ? `${o.lat.toFixed(5)}, ${o.lng.toFixed(5)}` : 'SIN COORD'}</td>
+            <td class="py-2 px-3 text-gray-600 truncate max-w-xs">${escapeHtml(o._ref || '-')}</td>
+            <td class="py-2 px-3">
+              <select onchange="manualReassign(${o._idx}, this.value)" class="w-full text-[11px] font-semibold border border-gray-300 rounded px-2 py-1 bg-white focus:outline-none focus:border-brand">
+                <option value="${escapeHtml(o._tecnico)}" selected>${escapeHtml(o._tecnico || 'SIN ASIGNAR')}</option>
+                ${techOptions}
+              </select>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function manualReassign(orderIdx, newTechName) {
+      const order = assignedOrders.find(o => o._idx === orderIdx);
+      const tech = technicians.find(t => t.name === newTechName);
+      if (order && tech) {
+        order._tecnico = tech.name;
+        order._zona = tech.zones || '';
+        order._numPin = techGroupMap[tech.name] || '-';
+        renderSummaryTable();
+        renderDetailTable();
+        renderMapMarkers(false);
+        showToast(`Reasignado #${orderIdx} a ${tech.name} (Grupo ${order._numPin})`);
+      }
+    }
+
+    // ==================== EXPORTACIONES ====================
+    function buildExportRows() {
+      return assignedOrders.map(o => {
+        const clean = {};
+        originalHeaders.forEach(h => {
+          clean[h] = o[h] !== undefined ? o[h] : '';
+        });
+        clean['NUMERO_GRUPO'] = o._numPin !== undefined ? o._numPin : '';
+        clean['TECNICO_ASIGNADO'] = o._tecnico || '';
+        clean['ZONA_TECNICO'] = o._zona || '';
+        clean['TRAMO_NORMALIZADO'] = o._tramoNorm || '';
+        return clean;
+      });
+    }
+
+    function exportCSV() {
+      if (assignedOrders.length === 0) {
+        alert('No hay asignaciones para exportar.');
+        return;
+      }
+      const csv = Papa.unparse(buildExportRows());
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `asignacion_tecnicos_${getTodayTag()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV descargado');
+    }
+
+    function exportXLSX() {
+      if (assignedOrders.length === 0) {
+        alert('No hay asignaciones para exportar.');
+        return;
+      }
+      const ws = XLSX.utils.json_to_sheet(buildExportRows());
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Asignacion');
+      XLSX.writeFile(wb, `asignacion_tecnicos_${getTodayTag()}.xlsx`);
+      showToast('Excel (.xlsx) descargado');
+    }
+
+    function copyWhatsAppSummary() {
+      if (assignedOrders.length === 0) {
+        alert('No hay asignaciones para copiar.');
+        return;
+      }
+      const d = new Date();
+      const dateStr = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+      let msg = `*REPORTE DE ASIGNACIÓN POR TÉCNICO (${dateStr})*\n\n`;
+      technicians.filter(t => t.active).forEach(t => {
+        const list = assignedOrders.filter(o => o._tecnico === t.name);
+        const c08 = list.filter(o => o._tramoNorm === '08:00').length;
+        const c12 = list.filter(o => o._tramoNorm === '12:00').length;
+        const c16 = list.filter(o => o._tramoNorm === '16:00').length;
+        const gNum = techGroupMap[t.name] || '';
+        msg += `*${t.name}* (Grupo ${gNum}): ${list.length} total (08:00: ${c08} | 12:00: ${c12} | 16:00: ${c16})\n`;
+      });
+      msg += `\n*TOTAL ÓRDENES:* ${assignedOrders.length}`;
+
+      navigator.clipboard.writeText(msg).then(() => {
+        showToast('Resumen WhatsApp copiado');
+      }).catch(() => {
+        alert('No se pudo copiar automáticamente.');
+      });
+    }
+
+    function getTodayTag() {
+      const d = new Date();
+      return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+  </script>
+</body>
+</html>
