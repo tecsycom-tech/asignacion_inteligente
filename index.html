@@ -324,7 +324,7 @@
             </div>
             <div>
               <h2 class="text-sm font-bold text-slate-900">Sugerencias de Asignación</h2>
-              <p class="text-[11px] text-slate-500">Respeta distritos permitidos, estado activo y cercanía</p>
+              <p class="text-[11px] text-slate-500">Prioriza libres en su zona, luego libres y luego menor carga</p>
             </div>
           </div>
           <span id="contadorSugerencias" class="text-[11px] font-bold bg-orange-100 text-[#FF5A0A] px-2.5 py-1 rounded-full">0</span>
@@ -334,7 +334,7 @@
           <div class="h-full flex flex-col items-center justify-center text-center py-14 text-slate-400">
             <i data-lucide="file-spreadsheet" class="w-12 h-12 mb-3 stroke-[1.5]"></i>
             <p class="text-sm font-semibold text-slate-600">Sube tu archivo CSV para iniciar</p>
-            <p class="text-xs max-w-xs mt-1">Aquí verás las órdenes <span class="font-semibold text-[#FF5A0A]">PROGRAMADO</span> y qué técnico libre conviene asignar.</p>
+            <p class="text-xs max-w-xs mt-1">Aquí verás las órdenes <span class="font-semibold text-[#FF5A0A]">PROGRAMADO</span> y qué técnico conviene asignar.</p>
           </div>
         </div>
       </section>
@@ -465,8 +465,8 @@
           * Activa o desactiva cuadrillas con la casilla. Puedes ingresar <b>uno o varios distritos separados por coma</b> (ej: <code class="bg-slate-100 px-1 rounded">ATE, SANTA ANITA, LA VICTORIA</code>). Si lo dejas vacío, cubrirá <b>cualquier distrito</b>.
         </p>
 
-        <!-- Lista de Cuadrillas -->
-        <div id="listaCuadrillasModal" class="max-h-72 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl"></div>
+        <!-- Lista de Cuadrillas (altura ampliada para ver todas) -->
+        <div id="listaCuadrillasModal" class="max-h-[60vh] overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl"></div>
       </div>
 
       <div class="p-3 bg-slate-50 border-t border-slate-100 flex flex-wrap justify-between items-center gap-2">
@@ -557,19 +557,28 @@
         const json = await res.json();
         if (json && json.ok && Array.isArray(json.cuadrillas)) {
           if (json.cuadrillas.length > 0) {
-            cuadrillas = json.cuadrillas.map(c => ({
-              nombre: String(c.nombre || '').trim().toUpperCase(),
-              activo: c.activo !== false,
-              distritos: Array.isArray(c.distritos)
-                ? c.distritos.map(d => String(d).trim().toUpperCase()).filter(Boolean)
-                : []
-            }));
+            const mapa = new Map();
+            // Primero conserva las actuales (lista base o CSV)
+            cuadrillas.forEach(c => mapa.set(c.nombre, c));
+            // Luego actualiza o agrega las que vienen del Sheet
+            json.cuadrillas.forEach(c => {
+              const nombre = String(c.nombre || '').trim().toUpperCase();
+              if (!nombre) return;
+              mapa.set(nombre, {
+                nombre,
+                activo: c.activo !== false,
+                distritos: Array.isArray(c.distritos)
+                  ? c.distritos.map(d => String(d).trim().toUpperCase()).filter(Boolean)
+                  : []
+              });
+            });
+            cuadrillas = Array.from(mapa.values());
           }
           actualizarHeaderCuadrillas();
           renderizarModalCuadrillas();
           renderizarTodo();
           setSheetBadge('ok', `Sheet: conectado (${cuadrillas.length})`);
-          if (mostrarAviso) mostrarToast(`Cargadas ${cuadrillas.length} cuadrillas desde Google Sheet.`);
+          if (mostrarAviso) mostrarToast(`Sincronizadas ${cuadrillas.length} cuadrillas en total.`);
         } else {
           setSheetBadge('disconnected', 'Sheet: error lectura');
           if (mostrarAviso) mostrarToast('Respuesta inesperada de Google Sheet.');
@@ -753,7 +762,7 @@
     }
 
     // =============================================
-    // FILTROS Y MOTOR DE SUGERENCIAS (CON DISTRITOS)
+    // FILTROS Y MOTOR DE SUGERENCIAS (3 NIVELES)
     // =============================================
     function seleccionarTramo(tramo) {
       tramoSeleccionado = tramo;
@@ -868,47 +877,81 @@
         return;
       }
 
-      let disponibles = [...libres];
+      const todasActivas = analizarCuadrillas(delTramo);
+      let disponiblesLibres = [...libres];
+
+      const ordenarCandidatos = (lista, orden) => {
+        return lista.map(t => {
+          const dist = distanciaKm(orden.lat, orden.lng, t.lat, t.lng);
+          const mismoDistrito = (orden.distrito && t.ultimoDistrito && orden.distrito === t.ultimoDistrito);
+          return { ...t, dist, mismoDistrito };
+        }).sort((a, b) => {
+          const cargaA = a.pendientes + a.enCurso;
+          const cargaB = b.pendientes + b.enCurso;
+          if (cargaA !== cargaB) return cargaA - cargaB;
+          if (a.dist != null && b.dist != null) return a.dist - b.dist;
+          if (a.mismoDistrito !== b.mismoDistrito) return a.mismoDistrito ? -1 : 1;
+          return a.cargaTotal - b.cargaTotal;
+        });
+      };
 
       container.innerHTML = pendientes.map(o => {
         let sugerido = null;
         let motivo = '';
+        let tipoMotivo = 'ok';
         let distKm = null;
 
-        const aptos = disponibles.filter(t => puedeIrADistrito(t, o.distrito));
-
-        if (aptos.length > 0) {
-          const ranked = aptos.map(t => {
-            const dist = distanciaKm(o.lat, o.lng, t.lat, t.lng);
-            const mismoDistrito = (o.distrito && t.ultimoDistrito && o.distrito === t.ultimoDistrito);
-            return { ...t, dist, mismoDistrito };
-          }).sort((a, b) => {
-            if (a.dist != null && b.dist != null) return a.dist - b.dist;
-            if (a.mismoDistrito !== b.mismoDistrito) return a.mismoDistrito ? -1 : 1;
-            return a.cargaTotal - b.cargaTotal;
-          });
-
-          sugerido = ranked[0];
+        // 1) Prioridad: Libres que SÍ cubren el distrito
+        const aptosLibres = disponiblesLibres.filter(t => puedeIrADistrito(t, o.distrito));
+        if (aptosLibres.length > 0) {
+          sugerido = ordenarCandidatos(aptosLibres, o)[0];
           distKm = sugerido.dist;
-          if (distKm != null) {
-            motivo = `Libre y más cercano (${distKm.toFixed(1)} km)`;
-          } else if (sugerido.mismoDistrito) {
-            motivo = `Libre en el mismo distrito`;
-          } else {
-            motivo = `Libre con menor carga (${sugerido.cargaTotal} hoy)`;
-          }
-          disponibles = disponibles.filter(d => d.nombre !== sugerido.nombre);
+          tipoMotivo = 'ok';
+          motivo = distKm != null
+            ? `Libre en su zona · ${distKm.toFixed(1)} km`
+            : sugerido.mismoDistrito
+              ? 'Libre en el mismo distrito'
+              : `Libre · ${sugerido.cargaTotal} hoy`;
+          disponiblesLibres = disponiblesLibres.filter(d => d.nombre !== sugerido.nombre);
+        }
+        // 2) Respaldo: Cualquier otra cuadrilla LIBRE
+        else if (disponiblesLibres.length > 0) {
+          sugerido = ordenarCandidatos(disponiblesLibres, o)[0];
+          distKm = sugerido.dist;
+          tipoMotivo = 'warn';
+          motivo = distKm != null
+            ? `Libre (otro distrito) · ${distKm.toFixed(1)} km`
+            : 'Libre (fuera de su distrito habitual)';
+          disponiblesLibres = disponiblesLibres.filter(d => d.nombre !== sugerido.nombre);
+        }
+        // 3) Respaldo final: Cuadrilla activa con MENOR carga en el tramo
+        else if (todasActivas.length > 0) {
+          const aptosOcupados = todasActivas.filter(t => puedeIrADistrito(t, o.distrito));
+          const pool = aptosOcupados.length > 0 ? aptosOcupados : todasActivas;
+          sugerido = ordenarCandidatos(pool, o)[0];
+          distKm = sugerido.dist;
+          tipoMotivo = 'backup';
+          const cargaTramo = sugerido.pendientes + sugerido.enCurso;
+          motivo = distKm != null
+            ? `Menor carga (${cargaTramo} en tramo) · ${distKm.toFixed(1)} km`
+            : `Menor carga (${cargaTramo} en tramo)`;
         }
 
         sugerenciasMap[o.id] = { orden: o, sugerido, distKm, motivo };
         const isActive = (sugerenciaActivaId === o.id);
+
+        const colorMotivo = tipoMotivo === 'ok'
+          ? 'text-emerald-600'
+          : tipoMotivo === 'warn'
+            ? 'text-amber-600'
+            : 'text-blue-600';
 
         return `
           <div id="sug-card-${o.id}" onclick="resaltarSugerencia(${o.id})" class="cursor-pointer border border-slate-200 hover:border-orange-300 bg-white rounded-xl p-3.5 transition-all hover:shadow-md ${isActive ? 'sug-card-active' : ''}">
             <div class="flex items-start justify-between gap-2">
               <div>
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="text-[10px] font-extrabold bg-orange-100 text-[#FF5A0A] px-2 py-0.5 rounded-md">${o.tramoLabel}</span>
+                  <span class="text-[10px] font-extrabold bg-orange-100 text-[#FF5A0A] px-2 py-0.5 rounded-md">TRAMO: ${o.tramoLabel}</span>
                   <span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">COD: ${o.codigo || '-'}</span>
                   ${o.lat == null ? '<span class="text-[10px] font-bold bg-red-50 text-red-600 px-2 py-0.5 rounded-md">Sin GPS</span>' : ''}
                 </div>
@@ -926,7 +969,7 @@
             <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
               ${sugerido ? `
                 <div class="min-w-0">
-                  <p class="text-[10px] font-bold text-emerald-600 uppercase">Sugerir a (${motivo}):</p>
+                  <p class="text-[10px] font-bold ${colorMotivo} uppercase">Asignar a (${motivo}) · Tramo ${o.tramoLabel}:</p>
                   <p class="text-xs font-bold text-slate-800 truncate">${sugerido.nombre}</p>
                 </div>
                 <button onclick="event.stopPropagation(); asignarSimulado(${o.id}, '${sugerido.nombre.replace(/'/g, "\\'")}')" class="btn-primary text-[11px] font-bold px-3 py-1.5 rounded-lg shrink-0">
@@ -935,7 +978,7 @@
               ` : `
                 <p class="text-[11px] font-semibold text-amber-600 flex items-center gap-1">
                   <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
-                  Sin cuadrillas libres para ${o.distrito || 'este distrito'}
+                  No hay cuadrillas activas registradas
                 </p>
               `}
             </div>
@@ -1003,7 +1046,7 @@
         L.marker([sugerido.lat, sugerido.lng], { icon: techIcon, zIndexOffset: 999 })
           .bindPopup(`
             <div style="min-width:190px;font-family:Inter,sans-serif;">
-              <span style="display:inline-block;background:#16a34a;color:#fff;font-size:10px;font-weight:800;padding:2px 8px;border-radius:99px;margin-bottom:4px;">TÉCNICO SUGERIDO (LIBRE)</span>
+              <span style="display:inline-block;background:#16a34a;color:#fff;font-size:10px;font-weight:800;padding:2px 8px;border-radius:99px;margin-bottom:4px;">TÉCNICO SUGERIDO</span>
               <div style="font-size:12px;font-weight:800;color:#0f172a;margin-top:2px;">${sugerido.nombre}</div>
               <div style="font-size:11px;color:#475569;">Última zona: ${sugerido.ultimoDistrito || '-'}</div>
               <div style="font-size:11px;color:#FF5A0A;font-weight:700;margin-top:3px;">Distancia al cliente: ${distKm != null ? distKm.toFixed(1) + ' km' : '-'}</div>
