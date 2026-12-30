@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sugerencia de Asignación Inteligente</title>
 
+  <!-- Favicon (Icono en la pestaña del navegador) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FF5A0A'/%3E%3Cpath d='M36 10L16 36h14l-2 18 20-26H34l2-18z' fill='%23ffffff'/%3E%3C/svg%3E" />
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- PapaParse para CSV -->
@@ -35,7 +38,6 @@
       min-height: 100vh;
     }
 
-    /* Animaciones suaves */
     @keyframes fadeSlideUp {
       from { opacity: 0; transform: translateY(14px); }
       to { opacity: 1; transform: translateY(0); }
@@ -64,7 +66,6 @@
       animation: pulseDot 1.8s infinite ease-in-out;
     }
 
-    /* Marcador pulsante para orden sugerida */
     .marker-pulse-wrap {
       position: relative;
       width: 22px;
@@ -91,7 +92,6 @@
       box-shadow: 0 3px 12px rgba(255, 90, 10, 0.65);
     }
 
-    /* Pin de técnico sugerido */
     .marker-tech {
       width: 26px;
       height: 26px;
@@ -107,12 +107,10 @@
       box-shadow: 0 3px 12px rgba(22, 163, 74, 0.55);
     }
 
-    /* Línea animada de ruta sugerida */
     .ruta-sugerida-line {
       animation: dashMove 1s linear infinite;
     }
 
-    /* Tarjetas interactivas */
     .card {
       background: rgba(255, 255, 255, 0.92);
       backdrop-filter: blur(10px);
@@ -134,7 +132,6 @@
       box-shadow: 0 0 0 3px rgba(255, 90, 10, 0.14), 0 8px 20px -4px rgba(255, 90, 10, 0.18) !important;
     }
 
-    /* Botones con acento */
     .btn-primary {
       background: linear-gradient(135deg, #FF5A0A 0%, #ff7a33 100%);
       color: #ffffff;
@@ -148,11 +145,8 @@
       filter: brightness(1.03);
     }
 
-    .btn-primary:active {
-      transform: translateY(0);
-    }
+    .btn-primary:active { transform: translateY(0); }
 
-    /* Dropzone */
     .dropzone {
       border: 2px dashed #cbd5e1;
       transition: all 0.25s ease;
@@ -164,13 +158,11 @@
       transform: scale(1.01);
     }
 
-    /* Scrollbar limpio */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 99px; }
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
     ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
-    /* Leaflet custom popup */
     .leaflet-popup-content-wrapper {
       border-radius: 14px !important;
       box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14) !important;
@@ -210,6 +202,12 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Estado sincronización Google Sheet -->
+        <div id="sheetStatusBadge" class="flex items-center gap-1.5 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-full text-[11px] font-semibold text-slate-600">
+          <span class="w-2 h-2 rounded-full bg-amber-400 pulse-dot"></span>
+          <span>Sheet: conectando...</span>
+        </div>
+
         <!-- Reloj y tramo en vivo -->
         <div class="flex items-center gap-2 bg-slate-100/90 border border-slate-200 px-3 py-1.5 rounded-full text-xs font-semibold text-slate-700">
           <span class="w-2 h-2 rounded-full bg-emerald-500 pulse-dot"></span>
@@ -237,7 +235,6 @@
 
     <!-- Barra de Carga CSV + Filtros de Tramo -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch animate-in">
-      <!-- Dropzone CSV -->
       <div id="dropzone" class="lg:col-span-6 card dropzone p-4 flex flex-col sm:flex-row items-center justify-between gap-4 cursor-pointer" onclick="document.getElementById('csvInput').click()">
         <div class="flex items-center gap-3.5">
           <div class="w-11 h-11 rounded-xl bg-orange-50 text-[#FF5A0A] flex items-center justify-center shrink-0">
@@ -254,25 +251,16 @@
         <input id="csvInput" type="file" accept=".csv,text/csv" class="hidden" />
       </div>
 
-      <!-- Selector de Tramo -->
       <div class="lg:col-span-6 card p-4 flex flex-col justify-center gap-2.5">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Filtrar / Analizar Tramo</span>
           <span id="totalRegistrosBadge" class="text-[11px] font-semibold bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full">0 registros cargados</span>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="tramoButtons">
-          <button data-tramo="TODOS" onclick="seleccionarTramo('TODOS')" class="tramo-btn text-xs font-bold py-2 px-3 rounded-xl border transition-all">
-            TODOS
-          </button>
-          <button data-tramo="08:00" onclick="seleccionarTramo('08:00')" class="tramo-btn text-xs font-bold py-2 px-3 rounded-xl border transition-all">
-            08AM - 12PM
-          </button>
-          <button data-tramo="12:00" onclick="seleccionarTramo('12:00')" class="tramo-btn text-xs font-bold py-2 px-3 rounded-xl border transition-all">
-            12PM - 16PM
-          </button>
-          <button data-tramo="16:00" onclick="seleccionarTramo('16:00')" class="tramo-btn text-xs font-bold py-2 px-3 rounded-xl border transition-all">
-            16PM - 20PM
-          </button>
+          <button data-tramo="TODOS" onclick="seleccionarTramo('TODOS')" class="tramo-btn text-xs font-bold py-2 px-3 rounded-xl border transition-all">TODOS</button>
+          <button data-tramo="08:00" onclick="seleccionarTramo('08:00')" class="tramo-btn text-xs font-bold py-2 px-3 rounded-xl border transition-all">08AM - 12PM</button>
+          <button data-tramo="12:00" onclick="seleccionarTramo('12:00')" class="tramo-btn text-xs font-bold py-2 px-3 rounded-xl border transition-all">12PM - 16PM</button>
+          <button data-tramo="16:00" onclick="seleccionarTramo('16:00')" class="tramo-btn text-xs font-bold py-2 px-3 rounded-xl border transition-all">16PM - 20PM</button>
         </div>
       </div>
     </div>
@@ -305,7 +293,7 @@
         <div>
           <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Cuadrillas Libres</p>
           <p class="text-2xl font-extrabold text-emerald-600 mt-0.5" id="kpiLibres">0</p>
-          <p class="text-[11px] text-slate-400">Listas para asignar</p>
+          <p class="text-[11px] text-slate-400">Activas y listas</p>
         </div>
         <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
           <i data-lucide="user-check" class="w-5 h-5"></i>
@@ -327,7 +315,7 @@
     <!-- Sección Principal: Sugerencias + Mapa -->
     <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 animate-in" style="animation-delay: 0.1s;">
 
-      <!-- Columna Izquierda: Motor de Sugerencias -->
+      <!-- Sugerencias -->
       <section class="xl:col-span-5 card flex flex-col max-h-[600px]">
         <div class="p-4 border-b border-slate-100 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
@@ -336,7 +324,7 @@
             </div>
             <div>
               <h2 class="text-sm font-bold text-slate-900">Sugerencias de Asignación</h2>
-              <p class="text-[11px] text-slate-500">Haz clic en una tarjeta para resaltarla en el mapa</p>
+              <p class="text-[11px] text-slate-500">Respeta distritos permitidos, estado activo y cercanía</p>
             </div>
           </div>
           <span id="contadorSugerencias" class="text-[11px] font-bold bg-orange-100 text-[#FF5A0A] px-2.5 py-1 rounded-full">0</span>
@@ -351,7 +339,7 @@
         </div>
       </section>
 
-      <!-- Columna Derecha: Mapa Libre (Esri Light Gray / Sin API Key) -->
+      <!-- Mapa -->
       <section class="xl:col-span-7 card flex flex-col overflow-hidden min-h-[520px] max-h-[600px]">
         <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
@@ -368,7 +356,6 @@
           </div>
         </div>
 
-        <!-- Banner flotante de la sugerencia seleccionada -->
         <div id="bannerSeleccionMapa" class="hidden px-4 py-2 bg-orange-50 border-b border-orange-200 flex items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2 h-2 rounded-full bg-[#FF5A0A] pulse-dot shrink-0"></span>
@@ -383,21 +370,19 @@
       </section>
     </div>
 
-    <!-- Estado de Cuadrillas en el Tramo -->
+    <!-- Estado de Cuadrillas -->
     <section class="card p-4 animate-in" style="animation-delay: 0.14s;">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div class="flex items-center gap-2">
           <i data-lucide="activity" class="w-4 h-4 text-[#FF5A0A]"></i>
-          <h2 class="text-sm font-bold text-slate-900">Estado Actual de Cuadrillas</h2>
+          <h2 class="text-sm font-bold text-slate-900">Estado Actual de Cuadrillas Activas</h2>
         </div>
         <span class="text-[11px] text-slate-500">Los técnicos <span class="text-emerald-600 font-bold">LIBRES</span> no tienen órdenes pendientes en el tramo seleccionado</span>
       </div>
-      <div id="cuadrillasGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
-        <!-- Generado por JS -->
-      </div>
+      <div id="cuadrillasGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3"></div>
     </section>
 
-    <!-- Tabla Detallada de Órdenes -->
+    <!-- Tabla Detallada -->
     <section class="card overflow-hidden animate-in" style="animation-delay: 0.18s;">
       <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
@@ -448,61 +433,75 @@
 
   </main>
 
-  <!-- Modal Gestión de Cuadrillas -->
+  <!-- Modal Gestión de Cuadrillas (URL oculta internamente) -->
   <div id="modalCuadrillas" class="fixed inset-0 z-[999] hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-in">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden animate-in">
       <div class="p-4 border-b border-slate-100 flex items-center justify-between">
         <div class="flex items-center gap-2">
           <i data-lucide="users" class="w-5 h-5 text-[#FF5A0A]"></i>
-          <h3 class="text-sm font-bold text-slate-900">Gestión Persistente de Cuadrillas</h3>
+          <h3 class="text-sm font-bold text-slate-900">Gestión de Cuadrillas y Distritos</h3>
         </div>
-        <button onclick="cerrarModalCuadrillas()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="cargarDesdeSheet(true)" class="text-[11px] font-bold text-[#FF5A0A] hover:bg-orange-50 px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition-colors">
+            <i data-lucide="refresh-cw" class="w-3 h-3"></i> Recargar de Sheet
+          </button>
+          <button onclick="cerrarModalCuadrillas()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
       </div>
 
       <div class="p-4 space-y-4">
-        <p class="text-xs text-slate-500">Esta lista se guarda en tu navegador (<code class="bg-slate-100 px-1 rounded">localStorage</code>) para que la web siempre sepa qué técnicos están disponibles.</p>
-
-        <div class="flex gap-2">
-          <input id="nuevoTecnicoInput" type="text" placeholder="Ej: TE070 JUAN PEREZ" class="flex-1 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-[#FF5A0A] uppercase" onkeydown="if(event.key==='Enter') agregarTecnico()" />
-          <button onclick="agregarTecnico()" class="btn-primary text-xs font-semibold px-4 py-2 rounded-xl">
+        <!-- Agregar Técnico -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <input id="nuevoTecnicoInput" type="text" placeholder="Nombre (Ej: TE070 JUAN PEREZ)" class="sm:col-span-5 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-[#FF5A0A] uppercase" onkeydown="if(event.key==='Enter') agregarTecnico()" />
+          <input id="nuevoDistritosInput" type="text" placeholder="Distritos sep. por coma (vacío = TODOS)" class="sm:col-span-5 text-xs border border-slate-200 rounded-xl px-3 py-2.5 outline-none focus:border-[#FF5A0A] uppercase" onkeydown="if(event.key==='Enter') agregarTecnico()" />
+          <button onclick="agregarTecnico()" class="sm:col-span-2 btn-primary text-xs font-semibold px-3 py-2.5 rounded-xl">
             Agregar
           </button>
         </div>
 
-        <div id="listaCuadrillasModal" class="max-h-72 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
-          <!-- Lista generada por JS -->
-        </div>
+        <p class="text-[11px] text-slate-500">
+          * Activa o desactiva cuadrillas con la casilla. Puedes ingresar <b>uno o varios distritos separados por coma</b> (ej: <code class="bg-slate-100 px-1 rounded">ATE, SANTA ANITA, LA VICTORIA</code>). Si lo dejas vacío, cubrirá <b>cualquier distrito</b>.
+        </p>
+
+        <!-- Lista de Cuadrillas -->
+        <div id="listaCuadrillasModal" class="max-h-72 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl"></div>
       </div>
 
-      <div class="p-3 bg-slate-50 border-t border-slate-100 flex justify-between items-center">
+      <div class="p-3 bg-slate-50 border-t border-slate-100 flex flex-wrap justify-between items-center gap-2">
         <button onclick="restaurarTecnicosDefault()" class="text-xs font-semibold text-slate-500 hover:text-[#FF5A0A] transition-colors">
           Restaurar lista base
         </button>
-        <button onclick="cerrarModalCuadrillas()" class="bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-xl hover:bg-slate-800">
-          Listo
-        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="guardarEnSheet()" class="btn-primary text-xs font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5">
+            <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+            Guardar cambios
+          </button>
+          <button onclick="cerrarModalCuadrillas()" class="bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-xl hover:bg-slate-800">
+            Cerrar
+          </button>
+        </div>
       </div>
     </div>
   </div>
 
   <script>
     // =============================================
-    // DATOS BASE Y CONFIGURACIÓN
+    // CONFIGURACIÓN INTERNA GOOGLE SHEETS
     // =============================================
-    const STORAGE_KEY = 'cuadrillas_asignacion_v1';
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbwvf4N_W_qRmT7mBGLSEMCs1q_ZJeDHp_bXasshExpLCFjYDYk_ThZETFOr-fJEDhsR2w/exec";
 
     const DEFAULT_CUADRILLAS = [
-      "TE007 EFRAÍN TITO HUAMAN",
-      "TE018 ERICK CARLOS MORALES FLORES",
-      "TE023 EDISON PAGAN ATENCIO",
-      "TE025 SERGIO MARTIN ALVARADO CACEDA",
-      "TE026 OMAR RUBENS PALOMINO GASPAR",
-      "TE028 JUAN CARLOS ALBAN SANDOVAL",
-      "TE047 MANUEL MARTIN JOEL YERSON",
-      "TE052 JOSEP ROBERTO FABIAN POMAZONGO",
-      "TE060 JHON ALEXANDER JAIMES CASTILLO"
+      { nombre: "TE007 EFRAÍN TITO HUAMAN", activo: true, distritos: [] },
+      { nombre: "TE018 ERICK CARLOS MORALES FLORES", activo: true, distritos: [] },
+      { nombre: "TE023 EDISON PAGAN ATENCIO", activo: true, distritos: [] },
+      { nombre: "TE025 SERGIO MARTIN ALVARADO CACEDA", activo: true, distritos: [] },
+      { nombre: "TE026 OMAR RUBENS PALOMINO GASPAR", activo: true, distritos: [] },
+      { nombre: "TE028 JUAN CARLOS ALBAN SANDOVAL", activo: true, distritos: [] },
+      { nombre: "TE047 MANUEL MARTIN JOEL YERSON", activo: true, distritos: [] },
+      { nombre: "TE052 JOSEP ROBERTO FABIAN POMAZONGO", activo: true, distritos: [] },
+      { nombre: "TE060 JHON ALEXANDER JAIMES CASTILLO", activo: true, distritos: [] }
     ];
 
     const TRAMO_LABELS = {
@@ -521,9 +520,9 @@
       'CANCELADO': '#64748b'
     };
 
-    let cuadrillas = [];
+    let cuadrillas = DEFAULT_CUADRILLAS.map(c => ({ ...c, distritos: [...c.distritos] }));
     let ordenes = [];
-    let sugerenciasMap = {}; // { ordenId: { orden, sugerido, distKm, motivo } }
+    let sugerenciasMap = {};
     let sugerenciaActivaId = null;
     let tramoSeleccionado = 'TODOS';
     let map, markersLayer, highlightLayer;
@@ -534,31 +533,71 @@
     // =============================================
     document.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
-      cargarCuadrillasStorage();
+      cargarDesdeSheet(false);
       iniciarReloj();
       iniciarMapa();
       configurarDropzone();
       actualizarEstiloBotonesTramo();
+      actualizarHeaderCuadrillas();
       renderizarTodo();
     });
 
-    function cargarCuadrillasStorage() {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            cuadrillas = parsed;
-            return;
-          }
-        } catch (e) {}
-      }
-      cuadrillas = DEFAULT_CUADRILLAS.map(nombre => ({ nombre: nombre.toUpperCase(), activo: true }));
-      guardarCuadrillasStorage();
+    function setSheetBadge(estado, texto) {
+      const el = document.getElementById('sheetStatusBadge');
+      const dotColor = estado === 'ok' ? 'bg-emerald-500' : estado === 'loading' ? 'bg-amber-400 pulse-dot' : 'bg-slate-400';
+      const borderColor = estado === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-100 text-slate-600';
+      el.className = `flex items-center gap-1.5 border px-3 py-1.5 rounded-full text-[11px] font-semibold ${borderColor}`;
+      el.innerHTML = `<span class="w-2 h-2 rounded-full ${dotColor}"></span><span>${texto}</span>`;
     }
 
-    function guardarCuadrillasStorage() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(cuadrillas));
+    async function cargarDesdeSheet(mostrarAviso) {
+      setSheetBadge('loading', 'Sheet: sincronizando...');
+      try {
+        const res = await fetch(`${GAS_URL}?t=${Date.now()}`, { method: 'GET' });
+        const json = await res.json();
+        if (json && json.ok && Array.isArray(json.cuadrillas)) {
+          if (json.cuadrillas.length > 0) {
+            cuadrillas = json.cuadrillas.map(c => ({
+              nombre: String(c.nombre || '').trim().toUpperCase(),
+              activo: c.activo !== false,
+              distritos: Array.isArray(c.distritos)
+                ? c.distritos.map(d => String(d).trim().toUpperCase()).filter(Boolean)
+                : []
+            }));
+          }
+          actualizarHeaderCuadrillas();
+          renderizarModalCuadrillas();
+          renderizarTodo();
+          setSheetBadge('ok', `Sheet: conectado (${cuadrillas.length})`);
+          if (mostrarAviso) mostrarToast(`Cargadas ${cuadrillas.length} cuadrillas desde Google Sheet.`);
+        } else {
+          setSheetBadge('disconnected', 'Sheet: error lectura');
+          if (mostrarAviso) mostrarToast('Respuesta inesperada de Google Sheet.');
+        }
+      } catch (e) {
+        setSheetBadge('disconnected', 'Sheet: sin conexión');
+        if (mostrarAviso) mostrarToast('No se pudo conectar con Google Sheet.');
+      }
+    }
+
+    async function guardarEnSheet() {
+      setSheetBadge('loading', 'Sheet: guardando...');
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ cuadrillas })
+        });
+        setSheetBadge('ok', `Sheet: guardado (${cuadrillas.length})`);
+        mostrarToast('Cuadrillas y distritos guardados en Google Sheet.');
+      } catch (e) {
+        setSheetBadge('disconnected', 'Sheet: error al guardar');
+        mostrarToast('Error al guardar en Google Sheet.');
+      }
+    }
+
+    function actualizarHeaderCuadrillas() {
       document.getElementById('totalCuadrillasHeader').textContent = cuadrillas.filter(c => c.activo).length;
     }
 
@@ -588,7 +627,7 @@
     }
 
     // =============================================
-    // MAPA LIBRE (ESRI LIGHT GRAY CANVAS - SIN API KEY)
+    // MAPA LIBRE (ESRI LIGHT GRAY CANVAS)
     // =============================================
     function iniciarMapa() {
       map = L.map('map', { zoomControl: true }).setView([-12.0464, -77.0428], 12);
@@ -630,23 +669,14 @@
       const input = document.getElementById('csvInput');
 
       ['dragenter', 'dragover'].forEach(evt => {
-        dz.addEventListener(evt, e => {
-          e.preventDefault();
-          dz.classList.add('dragover');
-        });
+        dz.addEventListener(evt, e => { e.preventDefault(); dz.classList.add('dragover'); });
       });
-
       ['dragleave', 'drop'].forEach(evt => {
-        dz.addEventListener(evt, e => {
-          e.preventDefault();
-          dz.classList.remove('dragover');
-        });
+        dz.addEventListener(evt, e => { e.preventDefault(); dz.classList.remove('dragover'); });
       });
-
       dz.addEventListener('drop', e => {
         if (e.dataTransfer.files.length) procesarArchivo(e.dataTransfer.files[0]);
       });
-
       input.addEventListener('change', e => {
         if (e.target.files.length) procesarArchivo(e.target.files[0]);
       });
@@ -667,7 +697,7 @@
             const cuadrillaRaw = String(r.Cuadrilla || '').trim().toUpperCase();
 
             if (cuadrillaRaw && !cuadrillas.some(c => c.nombre === cuadrillaRaw)) {
-              cuadrillas.push({ nombre: cuadrillaRaw, activo: true });
+              cuadrillas.push({ nombre: cuadrillaRaw, activo: true, distritos: [] });
             }
 
             return {
@@ -687,22 +717,16 @@
           });
 
           sugerenciaActivaId = null;
-          guardarCuadrillasStorage();
+          actualizarHeaderCuadrillas();
           document.getElementById('totalRegistrosBadge').textContent = `${ordenes.length} registros cargados`;
 
           const actual = obtenerTramoActual();
-          if (ordenes.some(o => o.tramo === actual)) {
-            tramoSeleccionado = actual;
-          } else {
-            tramoSeleccionado = 'TODOS';
-          }
+          tramoSeleccionado = ordenes.some(o => o.tramo === actual) ? actual : 'TODOS';
           actualizarEstiloBotonesTramo();
           renderizarTodo();
           mostrarToast(`Se procesaron ${ordenes.length} órdenes correctamente.`);
         },
-        error: () => {
-          mostrarToast('Error al leer el archivo CSV.');
-        }
+        error: () => mostrarToast('Error al leer el archivo CSV.')
       });
     }
 
@@ -722,14 +746,14 @@
       const dLat = (lat2 - lat1) * Math.PI / 180;
       const dLon = (lon2 - lon1) * Math.PI / 180;
       const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.sin(dLat / 2) ** 2 +
         Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        Math.sin(dLon / 2) ** 2;
       return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
     }
 
     // =============================================
-    // FILTROS Y RENDERIZADO PRINCIPAL
+    // FILTROS Y MOTOR DE SUGERENCIAS (CON DISTRITOS)
     // =============================================
     function seleccionarTramo(tramo) {
       tramoSeleccionado = tramo;
@@ -768,6 +792,7 @@
 
         return {
           nombre: c.nombre,
+          distritos: c.distritos || [],
           libre,
           pendientes,
           enCurso,
@@ -780,19 +805,21 @@
       });
     }
 
+    function puedeIrADistrito(tecnico, distritoOrden) {
+      if (!tecnico.distritos || tecnico.distritos.length === 0) return true;
+      if (!distritoOrden) return true;
+      return tecnico.distritos.some(d => d.trim().toUpperCase() === distritoOrden.trim().toUpperCase());
+    }
+
     function renderizarTodo() {
       const delTramo = obtenerOrdenesTramo();
       const estadoCuadrillas = analizarCuadrillas(delTramo);
       const libres = estadoCuadrillas.filter(c => c.libre);
 
-      const kpiProg = delTramo.filter(o => o.estado === 'PROGRAMADO').length;
-      const kpiAct = delTramo.filter(o => o.estado === 'EN CAMINO' || o.estado === 'EN PROCESO').length;
-      const kpiFin = delTramo.filter(o => o.estado === 'FINALIZADO').length;
-
-      document.getElementById('kpiProgramado').textContent = kpiProg;
-      document.getElementById('kpiActivas').textContent = kpiAct;
+      document.getElementById('kpiProgramado').textContent = delTramo.filter(o => o.estado === 'PROGRAMADO').length;
+      document.getElementById('kpiActivas').textContent = delTramo.filter(o => o.estado === 'EN CAMINO' || o.estado === 'EN PROCESO').length;
       document.getElementById('kpiLibres').textContent = libres.length;
-      document.getElementById('kpiFinalizado').textContent = kpiFin;
+      document.getElementById('kpiFinalizado').textContent = delTramo.filter(o => o.estado === 'FINALIZADO').length;
 
       renderizarSugerencias(delTramo, libres);
       renderizarCuadrillasGrid(estadoCuadrillas);
@@ -848,8 +875,10 @@
         let motivo = '';
         let distKm = null;
 
-        if (disponibles.length > 0) {
-          const ranked = disponibles.map(t => {
+        const aptos = disponibles.filter(t => puedeIrADistrito(t, o.distrito));
+
+        if (aptos.length > 0) {
+          const ranked = aptos.map(t => {
             const dist = distanciaKm(o.lat, o.lng, t.lat, t.lng);
             const mismoDistrito = (o.distrito && t.ultimoDistrito && o.distrito === t.ultimoDistrito);
             return { ...t, dist, mismoDistrito };
@@ -906,7 +935,7 @@
               ` : `
                 <p class="text-[11px] font-semibold text-amber-600 flex items-center gap-1">
                   <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
-                  Sin cuadrillas libres en este tramo
+                  Sin cuadrillas libres para ${o.distrito || 'este distrito'}
                 </p>
               `}
             </div>
@@ -915,13 +944,11 @@
       }).join('');
     }
 
-    // Resaltar orden sugerida + técnico sugerido + línea de ruta en el mapa
     function resaltarSugerencia(ordenId) {
       sugerenciaActivaId = ordenId;
       document.querySelectorAll('[id^="sug-card-"]').forEach(el => el.classList.remove('sug-card-active'));
       const activeCard = document.getElementById(`sug-card-${ordenId}`);
       if (activeCard) activeCard.classList.add('sug-card-active');
-
       dibujarResaltadoSugerencia(ordenId, true);
     }
 
@@ -943,7 +970,6 @@
 
       const bounds = [[orden.lat, orden.lng]];
 
-      // 1) Marcador pulsante para el cliente sugerido
       const pulseIcon = L.divIcon({
         className: '',
         html: `<div class="marker-pulse-wrap"><div class="marker-pulse-ring"></div><div class="marker-pulse-core"></div></div>`,
@@ -966,7 +992,6 @@
         .bindPopup(clientePopup)
         .addTo(highlightLayer);
 
-      // 2) Si el técnico sugerido tiene última ubicación GPS, mostrarlo y trazar línea
       if (sugerido && sugerido.lat != null && sugerido.lng != null) {
         const techIcon = L.divIcon({
           className: '',
@@ -988,13 +1013,7 @@
 
         L.polyline(
           [[sugerido.lat, sugerido.lng], [orden.lat, orden.lng]],
-          {
-            color: '#FF5A0A',
-            weight: 3,
-            dashArray: '8, 8',
-            opacity: 0.9,
-            className: 'ruta-sugerida-line'
-          }
+          { color: '#FF5A0A', weight: 3, dashArray: '8, 8', opacity: 0.9, className: 'ruta-sugerida-line' }
         ).addTo(highlightLayer);
 
         bounds.push([sugerido.lat, sugerido.lng]);
@@ -1034,7 +1053,7 @@
     function renderizarCuadrillasGrid(lista) {
       const grid = document.getElementById('cuadrillasGrid');
       if (lista.length === 0) {
-        grid.innerHTML = `<p class="text-xs text-slate-400 col-span-full text-center py-4">No hay cuadrillas registradas.</p>`;
+        grid.innerHTML = `<p class="text-xs text-slate-400 col-span-full text-center py-4">No hay cuadrillas activas.</p>`;
         return;
       }
       grid.innerHTML = lista.map(c => `
@@ -1046,6 +1065,9 @@
             <span class="text-[10px] font-semibold text-slate-400">${c.cargaTotal} total</span>
           </div>
           <p class="text-xs font-bold text-slate-800 mt-2 truncate" title="${c.nombre}">${c.nombre}</p>
+          <p class="text-[10px] text-slate-500 mt-1 truncate" title="${c.distritos.join(', ')}">
+            ${c.distritos.length > 0 ? c.distritos.join(', ') : 'Todos los distritos'}
+          </p>
           <div class="flex items-center gap-3 mt-2 text-[10px] font-semibold text-slate-500">
             <span class="text-[#FF5A0A]">Prog: ${c.pendientes}</span>
             <span class="text-blue-600">Curso: ${c.enCurso}</span>
@@ -1148,7 +1170,7 @@
     }
 
     // =============================================
-    // GESTIÓN PERSISTENTE DE CUADRILLAS
+    // MODAL DE CUADRILLAS (ACTIVO/INACTIVO + DISTRITOS)
     // =============================================
     function abrirModalCuadrillas() {
       renderizarModalCuadrillas();
@@ -1166,15 +1188,30 @@
 
     function renderizarModalCuadrillas() {
       const box = document.getElementById('listaCuadrillasModal');
+      if (!box) return;
       box.innerHTML = cuadrillas.map((c, i) => `
-        <div class="flex items-center justify-between gap-2 px-3 py-2.5 bg-white hover:bg-slate-50">
-          <label class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
-            <input type="checkbox" ${c.activo ? 'checked' : ''} onchange="toggleTecnico(${i})" class="accent-[#FF5A0A] w-4 h-4 rounded" />
-            <span class="text-xs font-semibold truncate ${c.activo ? 'text-slate-800' : 'text-slate-400 line-through'}">${c.nombre}</span>
-          </label>
-          <button onclick="eliminarTecnico(${i})" class="p-1 text-slate-400 hover:text-red-600 transition-colors" title="Eliminar">
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-          </button>
+        <div class="p-3 bg-white hover:bg-slate-50 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+              <input type="checkbox" ${c.activo ? 'checked' : ''} onchange="toggleTecnico(${i})" class="accent-[#FF5A0A] w-4 h-4 rounded shrink-0" />
+              <span class="text-xs font-bold truncate ${c.activo ? 'text-slate-800' : 'text-slate-400 line-through'}">${c.nombre}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${c.activo ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
+                ${c.activo ? 'ACTIVO' : 'INACTIVO'}
+              </span>
+            </label>
+            <button onclick="eliminarTecnico(${i})" class="p-1 text-slate-400 hover:text-red-600 transition-colors" title="Eliminar">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div class="pl-6">
+            <input
+              type="text"
+              value="${(c.distritos || []).join(', ')}"
+              onchange="actualizarDistritos(${i}, this.value)"
+              placeholder="Distritos permitidos (ej: SAN JUAN DE LURIGANCHO, ATE) — vacío = TODOS"
+              class="w-full text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#FF5A0A] focus:bg-white uppercase"
+            />
+          </div>
         </div>
       `).join('');
       lucide.createIcons();
@@ -1182,37 +1219,49 @@
 
     function agregarTecnico() {
       const inp = document.getElementById('nuevoTecnicoInput');
+      const distInp = document.getElementById('nuevoDistritosInput');
       const nombre = inp.value.trim().toUpperCase();
       if (!nombre) return;
       if (cuadrillas.some(c => c.nombre === nombre)) {
         mostrarToast('Ese técnico ya existe.');
         return;
       }
-      cuadrillas.push({ nombre, activo: true });
+      const distritos = distInp.value
+        ? distInp.value.split(',').map(d => d.trim().toUpperCase()).filter(Boolean)
+        : [];
+      cuadrillas.push({ nombre, activo: true, distritos });
       inp.value = '';
-      guardarCuadrillasStorage();
+      distInp.value = '';
+      actualizarHeaderCuadrillas();
       renderizarModalCuadrillas();
       renderizarTodo();
-      mostrarToast('Técnico agregado y guardado.');
+      mostrarToast('Técnico agregado. Pulsa "Guardar cambios" para persistir.');
     }
 
     function toggleTecnico(i) {
       cuadrillas[i].activo = !cuadrillas[i].activo;
-      guardarCuadrillasStorage();
+      actualizarHeaderCuadrillas();
       renderizarModalCuadrillas();
+      renderizarTodo();
+    }
+
+    function actualizarDistritos(i, valor) {
+      cuadrillas[i].distritos = valor
+        ? valor.split(',').map(d => d.trim().toUpperCase()).filter(Boolean)
+        : [];
       renderizarTodo();
     }
 
     function eliminarTecnico(i) {
       cuadrillas.splice(i, 1);
-      guardarCuadrillasStorage();
+      actualizarHeaderCuadrillas();
       renderizarModalCuadrillas();
       renderizarTodo();
     }
 
     function restaurarTecnicosDefault() {
-      cuadrillas = DEFAULT_CUADRILLAS.map(n => ({ nombre: n, activo: true }));
-      guardarCuadrillasStorage();
+      cuadrillas = DEFAULT_CUADRILLAS.map(c => ({ ...c, distritos: [] }));
+      actualizarHeaderCuadrillas();
       renderizarModalCuadrillas();
       renderizarTodo();
       mostrarToast('Lista base restaurada.');
@@ -1234,7 +1283,10 @@
 
       if (libres.length > 0) {
         msg += `*TÉCNICOS LIBRES DISPONIBLES:*\n`;
-        libres.forEach(t => msg += `• ${t.nombre}\n`);
+        libres.forEach(t => {
+          const z = t.distritos.length > 0 ? ` _(${t.distritos.join(', ')})_` : '';
+          msg += `• ${t.nombre}${z}\n`;
+        });
       } else {
         msg += `_No hay cuadrillas libres en este tramo._\n`;
       }
@@ -1251,9 +1303,7 @@
       const toast = document.getElementById('toast');
       document.getElementById('toastMsg').textContent = texto;
       toast.classList.remove('hidden');
-      setTimeout(() => {
-        toast.classList.remove('translate-y-4', 'opacity-0');
-      }, 10);
+      setTimeout(() => toast.classList.remove('translate-y-4', 'opacity-0'), 10);
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
         toast.classList.add('translate-y-4', 'opacity-0');
